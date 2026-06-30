@@ -1,0 +1,767 @@
+<main class="care-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Cuidado y Operacion'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="care-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo operativo</p>
+        <h1>Cuidado y Operacion</h1>
+        <p class="topbar-text">
+          Core de seguimiento diario por residente: atención, eventos, medicación, alimentación, rutinas, terapias e incidencias.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="care-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Operación diaria</p>
+          <h2>Seguimiento asistencial por residente</h2>
+        </div>
+        <label class="branch-filter">
+          <span>Vista por sede</span>
+          <select
+            name="careOperationsBranchFilter"
+            [ngModel]="selectedBranchId()"
+            (ngModelChange)="changeBranch($event)"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+            {{ tab }}
+          </button>
+        }
+      </div>
+      @if (selectedTab() === 'Registro rapido') {
+        <section class="content-grid single-column quick-register-layout">
+          <article class="action-grid-card quick-register-actions-card">
+            <div class="card-heading quick-register-actions-heading">
+              <div>
+                <span class="card-label">Registro de eventos</span>
+                <h3>Acciones del turno</h3>
+              </div>
+            </div>
+
+            <div class="action-grid">
+              @for (card of quickCards; track card.title) {
+                <div class="action-card" [class.coral]="card.tone === 'coral'">
+                  <span class="card-label">{{ card.title }}</span>
+                  <strong>{{ getQuickCardSummary(card.title) }}</strong>
+                  <p>{{ card.subtitle }}</p>
+                </div>
+              }
+            </div>
+          </article>
+
+          <article class="hero-card">
+            <div class="hero-card-header">
+              <span class="card-label">Registro rapido</span>
+              <button class="quick-register-open-button" type="button" (click)="openQuickRegisterModal()">
+                Agregar
+              </button>
+            </div>
+            @if (selectedBranchId() === allBranchesValue) {
+              <h3>Selecciona una sede</h3>
+              <p>Para ver el registro real del día, primero elige una sede específica.</p>
+            } @else if (quickRegisterTodayEvents().length) {
+              <div class="qr-list">
+                @for (entry of quickRegisterTodayEvents(); track entry.id) {
+                  <div class="qr-row">
+                    <div class="qr-time-block">
+                      <strong>{{ formatQuickRegisterEventTime(entry.startAt) }}</strong>
+                    </div>
+                    <div class="qr-body">
+                      <strong>{{ entry.title || 'Evento operativo' }}</strong>
+                      <span>{{ formatQuickRegisterResidentNames(entry) }}</span>
+                    </div>
+                    <div class="qr-meta">
+                      <span>{{ getResidentEventTypeDisplayName(entry.type) }} · {{ getResidentEventSubTypeDisplayLabel(entry.type, entry.subType) }}</span>
+                      <small>{{ entry.notes || 'Sin observaciones registradas.' }}</small>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="qr-empty">No hay registros para hoy en esta sede.</p>
+            }
+          </article>
+        </section>
+      }
+
+      @if (quickRegisterModalOpen()) {
+        <div class="quick-register-overlay" (click)="closeQuickRegisterModal()">
+          <article class="quick-register-modal" (click)="$event.stopPropagation()">
+            <div class="card-heading quick-register-header">
+              <div>
+                <span class="card-label">Registro rapido  </span>
+               <h3>Agregar registro operativo</h3>
+              </div>
+              <button class="quick-register-close-button" type="button" aria-label="Cerrar modal" (click)="closeQuickRegisterModal()">
+                ×
+              </button>
+            </div>
+
+            <div class="quick-register-content">
+              <div class="quick-register-section">
+                <span class="mini-label">Aplicar a</span>
+                <div class="quick-register-chip-row">
+                  <button
+                    class="quick-register-chip"
+                    type="button"
+                    [class.is-active]="quickRegisterScope() === 'one'"
+                    (click)="changeQuickRegisterScope('one')"
+                  >
+                    1 paciente
+                  </button>
+                  <button
+                    class="quick-register-chip"
+                    type="button"
+                    [class.is-active]="quickRegisterScope() === 'all'"
+                    (click)="changeQuickRegisterScope('all')"
+                  >
+                    Todos
+                  </button>
+                </div>
+              </div>
+
+              @if (quickRegisterScope() === 'one') {
+                <label class="branch-filter quick-register-resident">
+                  <span>Residente</span>
+                  <select
+                    name="quickRegisterResident"
+                    [ngModel]="quickRegisterResidentId()"
+                    (ngModelChange)="changeQuickRegisterResident($event)"
+                  >
+                    @for (resident of quickRegisterResidents(); track resident.id) {
+                      <option [ngValue]="resident.id">{{ resident.label }}</option>
+                    }
+                  </select>
+                </label>
+              } @else {
+                <article class="detail-card quick-register-all-note">
+                  <span class="card-label">Alcance</span>
+                  <h3>Registro para toda la sede</h3>
+                  <p>Las acciones que selecciones se aplicarían a todos los residentes de la sede en un siguiente paso.</p>
+                </article>
+              }
+
+              <div class="quick-register-section">
+                <span class="mini-label">Categoría</span>
+                <div class="quick-register-chip-row quick-register-category-row">
+                  @for (group of quickRegisterActions; track group.key) {
+                    <button
+                      class="quick-register-chip"
+                      type="button"
+                      [class.is-active]="quickRegisterActiveCategory() === group.label"
+                      (click)="changeQuickRegisterCategory(group.label)"
+                    >
+                      {{ group.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              @if (quickRegisterVisibleActions(); as activeGroup) {
+                <div class="quick-register-section">
+                  <span class="mini-label">{{ activeGroup.label }}</span>
+                  <div class="quick-register-chip-row">
+                    @for (action of activeGroup.actions; track action) {
+                      <button
+                        class="quick-register-chip action"
+                        type="button"
+                        [class.is-selected]="isQuickRegisterActionSelected(activeGroup.label, action.label)"
+                        (click)="selectQuickRegisterAction(activeGroup.label, activeGroup.key, action.label, action.key)"
+                      >
+                        {{ action.label }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (quickRegisterSelectedAction(); as selection) {
+                <article class="detail-card quick-register-all-note">
+                  <span class="card-label">Resumen</span>
+                  <p><strong>Tipo:</strong> {{ selection.category }}</p>
+                  <p><strong>Subtipo:</strong> {{ selection.action }}</p>
+                </article>
+              }
+
+              <div class="quick-register-footer">
+                <button class="ghost-button quick-register-submit-button" type="button" (click)="submitQuickRegisterSelection()">
+                  Registrar Evento
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      }
+
+      @if (selectedTab() === 'Agenda del dia') {
+        <section class="content-grid single-column">
+          <article class="detail-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Agenda del dia</span>
+                <h3>Secuencia operativa del turno  <span class="chip">Hoy</span></h3>
+              </div>
+             
+            </div>
+
+            <div class="qr-list">
+              @if (selectedBranchId() === allBranchesValue) {
+                <p class="qr-empty">Selecciona una sede para ver la agenda real del día.</p>
+              } @else if (todayAgendaEvents().length) {
+                @for (item of todayAgendaEvents(); track item.id) {
+                  <div class="qr-row">
+                    <div class="qr-time-block">
+                      <strong>{{ formatQuickRegisterEventTime(item.startAt) }}</strong>
+                    </div>
+                    <div class="qr-body">
+                      <strong>{{ item.title || 'Evento operativo' }}</strong>
+                      <span>{{ formatQuickRegisterResidentNames(item) }}</span>
+                    </div>
+                    <div class="qr-meta">
+                      <span>{{ getResidentEventTypeDisplayName(item.type) }} · {{ getResidentEventSubTypeDisplayLabel(item.type, item.subType) }}</span>
+                      <small>{{ item.notes || 'Sin observaciones registradas.' }}</small>
+                    </div>
+                  </div>
+                }
+              } @else {
+                <p class="qr-empty">No hay eventos programados para hoy en esta sede.</p>
+              }
+            </div>
+          </article>
+        </section>
+      }
+
+      @if (selectedTab() === 'Medicación') {
+        <section class="content-grid single-column">
+          <article class="detail-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Medicación</span>
+                <h3>Dosis pendientes por sede  <span class="chip">Pendientes</span></h3>
+                
+              </div>
+            
+            </div>
+
+            <div class="panel-heading medication-filter-row">
+              <label class="branch-filter">
+                <span>Fecha</span>
+                <input
+                  name="medicationFilterDate"
+                  type="date"
+                  [ngModel]="medicationFilterDate()"
+                  (ngModelChange)="changeMedicationFilterDate($event)"
+                />
+              </label>
+              <label class="branch-filter">
+                <span>Turno</span>
+                <select
+                  name="medicationShiftFilter"
+                  [ngModel]="medicationShiftFilter()"
+                  (ngModelChange)="changeMedicationShiftFilter($event)"
+                >
+                  <option [ngValue]="'Todos'">Todos</option>
+                  <option [ngValue]="'Día'">Día</option>
+                  <option [ngValue]="'Noche'">Noche</option>
+                </select>
+              </label>
+            </div>
+
+            @if (medicationConfirmationToast(); as confirmationToast) {
+              <article class="medication-confirm-toast" aria-live="polite">
+                <div class="medication-confirm-copy">
+                  <span class="card-label">{{ confirmationToast.title }}</span>
+                  <strong>{{ confirmationToast.message }}</strong>
+                </div>
+                <div class="medication-confirm-actions">
+                  <button class="ghost-button medication-confirm-secondary" type="button" (click)="confirmMedicationToastAction(false)">
+                    {{ confirmationToast.cancelLabel }}
+                  </button>
+                  <button class="ghost-button medication-confirm-primary" type="button" (click)="confirmMedicationToastAction(true)">
+                    {{ confirmationToast.confirmLabel }}
+                  </button>
+                </div>
+              </article>
+            }
+
+            @if (selectedBranchId() === allBranchesValue) {
+              <article class="detail-card empty-card">
+                <span class="card-label">Selecciona una sede</span>
+                <h3>Elige una vista por sede</h3>
+                <p>Para consultar la medicación pendiente, selecciona una sede específica.</p>
+              </article>
+            } @else if (loadingMedicationSchedules()) {
+              <article class="detail-card empty-card">
+                <span class="card-label">Cargando</span>
+                <h3>Obteniendo dosis pendientes</h3>
+                <p>Espera un momento mientras consultamos la programación de medicación.</p>
+              </article>
+            } @else if (pendingMedicationSchedules().length) {
+              <div class="history-list">
+                @for (entry of pendingMedicationSchedules(); track entry.id) {
+                  <div class="history-item medication-pending-item" [class.is-green]="getMedicationUrgencyTone(entry) === 'green'" [class.is-yellow]="getMedicationUrgencyTone(entry) === 'yellow'" [class.is-red]="getMedicationUrgencyTone(entry) === 'red'">
+                    <div class="medication-pending-time" [class.is-green]="getMedicationUrgencyTone(entry) === 'green'" [class.is-yellow]="getMedicationUrgencyTone(entry) === 'yellow'" [class.is-red]="getMedicationUrgencyTone(entry) === 'red'">
+                      <span class="mini-label">Dosis programada</span>
+                      <strong>{{ formatMedicationScheduleTime(entry.scheduledAt) }}</strong>
+                      <small>{{ entry.applicationDate }}</small>
+                      @if (entry.rescheduled) {
+                        <span class="card-label">Reprogramada</span>
+                      }
+                      <span class="urgency-chip" [class.is-green]="getMedicationUrgencyTone(entry) === 'green'" [class.is-yellow]="getMedicationUrgencyTone(entry) === 'yellow'" [class.is-red]="getMedicationUrgencyTone(entry) === 'red'">
+                        {{ getMedicationUrgencyLabel(entry) }}
+                      </span>
+                    </div>
+                    <div class="medication-pending-body">
+                      <span class="mini-label">{{ entry.frequency }}</span>
+                      <strong>{{ entry.residentName }} · {{ entry.medicationName }}</strong>
+                      <p>{{ entry.branchName }} · {{ entry.route }} · {{ entry.quantity }} · {{ entry.strength }}</p>
+                      @if (entry.rescheduled) {
+                        <small>
+                          Horario anterior: {{ formatMedicationScheduleTimestamp(entry.rescheduledFromScheduledAt || '') }}
+                          · Reprogramó: {{ entry.rescheduledByName || 'Usuario no identificado' }}
+                        </small>
+                      }
+                      <textarea
+                        [name]="'medicationApplyComments' + entry.id"
+                        rows="2"
+                        placeholder="Comentarios opcionales"
+                        [ngModel]="medicationApplyComments()[entry.id] || ''"
+                        (ngModelChange)="updateMedicationApplyComment(entry.id, $event)"
+                      ></textarea>
+                    </div>
+                    <div class="history-meta medication-pending-actions">
+                      <button class="ghost-button medication-apply-button" type="button" (click)="markMedicationApplied(entry)">
+                        Marcar aplicada
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <article class="detail-card empty-card">
+                <span class="card-label">Sin pendientes</span>
+                <h3>No hay dosis pendientes para ese filtro</h3>
+                <p>Prueba cambiando la fecha o el turno para consultar otras dosis programadas.</p>
+              </article>
+            }
+
+            <div class="card-heading">
+              <div>
+                <br>
+                <span class="card-label">Aplicadas</span>
+                <h3>Dosis registradas como aplicadas   <span class="chip">Completadas</span></h3>
+              </div>
+              <br>            
+            </div>
+
+            @if (selectedBranchId() !== allBranchesValue && appliedMedicationSchedules().length) {
+              <div class="history-list">
+                @for (entry of appliedMedicationSchedules(); track entry.id) {
+                  <div class="history-item medication-applied-item">
+                    <div class="medication-applied-time">
+                      <span class="mini-label">Aplicada</span>
+                      <strong>{{ formatMedicationScheduleTimestamp(entry.appliedAt) }}</strong>
+                      @if (entry.rescheduled) {
+                        <span class="card-label">Reprogramada</span>
+                      }
+                    </div>
+                    <div class="medication-applied-body">
+                      <span class="mini-label">{{ entry.frequency }}</span>
+                      <strong>{{ entry.residentName }} · {{ entry.medicationName }}</strong>
+                      <p>{{ entry.branchName }} · {{ entry.route }} · {{ entry.quantity }} · {{ entry.strength }}</p>
+                      @if (entry.rescheduled) {
+                        <small>
+                          Horario anterior: {{ formatMedicationScheduleTimestamp(entry.rescheduledFromScheduledAt || '') }}
+                          · Reprogramó: {{ entry.rescheduledByName || 'Usuario no identificado' }}
+                        </small>
+                      }
+                      <small>{{ entry.appliedComments || 'Sin comentarios' }}</small>
+                    </div>
+                    <div class="history-meta medication-applied-meta">
+                      <span class="mini-label">Aplicó</span>
+                      <strong>{{ entry.appliedByName || 'Usuario no identificado' }}</strong>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else if (selectedBranchId() !== allBranchesValue) {
+              <article class="detail-card empty-card">
+                <span class="card-label">Sin aplicadas</span>
+                <h3>No hay dosis aplicadas para ese filtro</h3>
+                <p>Prueba cambiando la fecha o el turno para consultar otras aplicaciones registradas.</p>
+              </article>
+            }
+          </article>
+        </section>
+      }
+
+      @if (selectedTab() === 'Historial') {
+        <section class="content-grid single-column">
+          <article class="detail-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Historial</span>
+                <h3>Bitacora operativa  <span class="chip">Medicaciones aplicadas</span></h3>
+              </div>
+            </div>
+
+            <div class="panel-heading medication-filter-row">
+              <label class="branch-filter">
+                <span>Fecha</span>
+                <input
+                  name="historyFilterDate"
+                  type="date"
+                  [ngModel]="historyFilterDate()"
+                  (ngModelChange)="changeHistoryFilterDate($event)"
+                />
+              </label>
+              <label class="branch-filter">
+                <span>Residente</span>
+                <select
+                  name="historyResidentFilter"
+                  [ngModel]="historyResidentFilter()"
+                  (ngModelChange)="changeHistoryResidentFilter($event)"
+                >
+                  <option [ngValue]="''">Todos</option>
+                  @for (residentName of historyResidentOptions(); track residentName) {
+                    <option [ngValue]="residentName">{{ residentName }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+
+            @if (selectedBranchId() === allBranchesValue) {
+              <article class="detail-card empty-card">
+                <span class="card-label">Selecciona una sede</span>
+                <h3>Elige una vista por sede</h3>
+                <p>Para consultar la bitácora operativa, selecciona una sede específica.</p>
+              </article>
+            } @else if (appliedMedicationHistory().length) {
+              <div class="history-list">
+                @for (entry of appliedMedicationHistory(); track entry.id) {
+                  <div class="history-item medication-applied-item">
+                    <div class="medication-applied-time">
+                      <span class="mini-label">Aplicada</span>
+                      <strong>{{ formatMedicationScheduleTimestamp(entry.appliedAt) }}</strong>
+                      @if (entry.rescheduled) {
+                        <span class="card-label">Reprogramada</span>
+                      }
+                    </div>
+                    <div class="medication-applied-body">
+                      <span class="mini-label">{{ entry.frequency }}</span>
+                      <strong>{{ entry.residentName }} · {{ entry.medicationName }}</strong>
+                      <p>{{ entry.branchName }} · {{ entry.route }} · {{ entry.quantity }} · {{ entry.strength }}</p>
+                      @if (entry.rescheduled) {
+                        <small>
+                          Horario anterior: {{ formatMedicationScheduleTimestamp(entry.rescheduledFromScheduledAt || '') }}
+                          · Reprogramó: {{ entry.rescheduledByName || 'Usuario no identificado' }}
+                        </small>
+                      }
+                      <small>{{ entry.appliedComments || 'Sin comentarios' }}</small>
+                    </div>
+                    <div class="history-meta medication-applied-meta">
+                      <span class="mini-label">Aplicó</span>
+                      <strong>{{ entry.appliedByName || 'Usuario no identificado' }}</strong>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <article class="detail-card empty-card">
+                <span class="card-label">Sin historial</span>
+                <h3>No hay medicaciones aplicadas</h3>
+                <p>Prueba cambiando la fecha o el residente para consultar otros registros.</p>
+              </article>
+            }
+          </article>
+        </section>
+      }
+      @if (selectedTab() === 'Salud diaria') {
+        <section class="content-grid single-column">
+          <article class="hero-card health-daily-card">
+            <div class="hero-card-header">
+              <div>
+                <span class="card-label">Vitales del día</span>
+                <h3>Registro de signos vitales</h3>
+              </div>
+              <button class="quick-register-open-button" type="button" (click)="loadDailyHealthRecords()">
+                Actualizar
+              </button>
+            </div>
+
+            @if (selectedBranchId() === allBranchesValue) {
+              <p class="qr-empty">Selecciona una sede para ver los residentes.</p>
+            } @else if (loadingDailyHealth()) {
+              <p class="qr-empty">Cargando registros de salud...</p>
+            } @else if (!dailyHealthRows().length) {
+              <p class="qr-empty">No hay residentes activos en esta sede.</p>
+            } @else {
+              <div class="health-daily-list">
+                <!-- Encabezado -->
+                <div class="health-daily-header">
+                  <span>Residente</span>
+                  <span>Última actualización</span>
+                  <span>Presión arterial</span>
+                  <span>Frec. cardiaca</span>
+                  <span>Glucosa</span>
+                  <span>SpO₂</span>
+                  <span></span>
+                </div>
+
+                @for (row of dailyHealthRows(); track row.residentId) {
+                  <div class="health-daily-row" [class.health-daily-row--today]="getHealthRecordFreshness(row.lastUpdatedAt) === 'today'">
+                    <div class="health-daily-resident">
+                      <span
+                        class="health-freshness-dot"
+                        [class.health-freshness-dot--today]="getHealthRecordFreshness(row.lastUpdatedAt) === 'today'"
+                        [class.health-freshness-dot--yesterday]="getHealthRecordFreshness(row.lastUpdatedAt) === 'yesterday'"
+                        [class.health-freshness-dot--old]="getHealthRecordFreshness(row.lastUpdatedAt) === 'old'"
+                        [class.health-freshness-dot--never]="getHealthRecordFreshness(row.lastUpdatedAt) === 'never'"
+                        [title]="getHealthRecordFreshness(row.lastUpdatedAt)"
+                      ></span>
+                      <strong>{{ row.residentName }}</strong>
+                    </div>
+                    <div class="health-daily-cell">
+                      <span class="health-daily-timestamp">{{ formatHealthTimestamp(row.lastUpdatedAt) }}</span>
+                      @if (row.updatedByName) {
+                        <span class="health-daily-by">{{ row.updatedByName }}</span>
+                      }
+                    </div>
+                    <div class="health-daily-cell">
+                      <span class="health-vital-value" [class.health-vital-value--empty]="!row.bloodPressure">
+                        {{ row.bloodPressure || '—' }}
+                      </span>
+                    </div>
+                    <div class="health-daily-cell">
+                      <span class="health-vital-value" [class.health-vital-value--empty]="!row.heartRate">
+                        {{ row.heartRate || '—' }}
+                      </span>
+                    </div>
+                    <div class="health-daily-cell">
+                      <span class="health-vital-value" [class.health-vital-value--empty]="!row.glucose">
+                        {{ row.glucose || '—' }}
+                      </span>
+                    </div>
+                    <div class="health-daily-cell">
+                      <span class="health-vital-value" [class.health-vital-value--empty]="!row.oxygenSaturation">
+                        {{ row.oxygenSaturation || '—' }}
+                      </span>
+                    </div>
+                    <div class="health-daily-cell">
+                      <button type="button" class="health-register-btn" (click)="openHealthRegisterModal(row)">
+                        Registrar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <!-- Leyenda -->
+              <div class="health-legend">
+                <span class="health-legend-item"><span class="health-freshness-dot health-freshness-dot--today"></span> Hoy</span>
+                <span class="health-legend-item"><span class="health-freshness-dot health-freshness-dot--yesterday"></span> Ayer</span>
+                <span class="health-legend-item"><span class="health-freshness-dot health-freshness-dot--old"></span> +2 días</span>
+                <span class="health-legend-item"><span class="health-freshness-dot health-freshness-dot--never"></span> Sin registro</span>
+              </div>
+            }
+          </article>
+        </section>
+      }
+
+    </section>
+  </section>
+</main>
+
+<!-- Modal: registro de vitales -->
+@if (healthRegisterModalOpen()) {
+  <div class="quick-register-overlay" (click)="closeHealthRegisterModal()">
+    <article class="quick-register-modal health-register-modal" (click)="$event.stopPropagation()">
+      <div class="card-heading quick-register-header">
+        <div>
+          <span class="card-label">Signos vitales</span>
+          <h3>{{ healthRegisterResidentName() }}</h3>
+        </div>
+        <button class="quick-register-close-button" type="button" (click)="closeHealthRegisterModal()">✕</button>
+      </div>
+
+      <div class="health-register-fields">
+        <label class="health-field">
+          <span>Presión arterial <em>*</em></span>
+          <input
+            type="text"
+            name="healthBP"
+            placeholder="Ej. 120/80"
+            [ngModel]="healthRegisterBloodPressure()"
+            (ngModelChange)="healthRegisterBloodPressure.set($event)"
+          />
+        </label>
+        <label class="health-field">
+          <span>Frecuencia cardiaca <em>*</em></span>
+          <input
+            type="text"
+            name="healthHR"
+            placeholder="Ej. 72 bpm"
+            [ngModel]="healthRegisterHeartRate()"
+            (ngModelChange)="healthRegisterHeartRate.set($event)"
+          />
+        </label>
+        <label class="health-field">
+          <span>Glucosa <small>(opcional)</small></span>
+          <input
+            type="text"
+            name="healthGlucose"
+            placeholder="Ej. 95 mg/dL"
+            [ngModel]="healthRegisterGlucose()"
+            (ngModelChange)="healthRegisterGlucose.set($event)"
+          />
+        </label>
+        <label class="health-field">
+          <span>Saturación O₂ % <small>(opcional)</small></span>
+          <input
+            type="text"
+            name="healthSpO2"
+            placeholder="Ej. 98%"
+            [ngModel]="healthRegisterOxygenSaturation()"
+            (ngModelChange)="healthRegisterOxygenSaturation.set($event)"
+          />
+        </label>
+        <label class="health-field">
+          <span>Peso kg <small>(opcional)</small></span>
+          <input
+            type="number"
+            name="healthWeight"
+            placeholder="Ej. 68"
+            [ngModel]="healthRegisterWeight()"
+            (ngModelChange)="healthRegisterWeight.set(coerceString($event))"
+          />
+        </label>
+      </div>
+
+      <div class="health-register-actions">
+        <button type="button" class="modal-cancel-btn" (click)="closeHealthRegisterModal()">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="quick-register-open-button"
+          [disabled]="savingHealthRecord()"
+          (click)="submitHealthRecord()"
+        >
+          {{ savingHealthRecord() ? 'Guardando...' : 'Guardar vitales' }}
+        </button>
+      </div>
+    </article>
+  </div>
+}
+
+<!-- Modal: alerta de signo vital atípico -->
+@if (vitalAlertModalOpen()) {
+  <div class="quick-register-overlay" (click)="closeVitalAlertModal()">
+    <article class="quick-register-modal vital-alert-modal" (click)="$event.stopPropagation()">
+      <div class="card-heading vital-alert-header">
+        <div>
+          <span class="card-label vital-alert-label">Signo vital atípico</span>
+          <h3>{{ vitalAlertResidentName() }}</h3>
+        </div>
+        <button class="quick-register-close-button" type="button" (click)="closeVitalAlertModal()">✕</button>
+      </div>
+
+      <p class="vital-alert-desc">Se detectaron valores fuera del rango de referencia. ¿Deseas notificar al tutor?</p>
+
+      <div class="vital-alert-table">
+        <div class="vital-alert-row vital-alert-row--head">
+          <span>Signo vital</span>
+          <span>Valor</span>
+          <span>Rango normal</span>
+          <span>Observación</span>
+        </div>
+        @for (item of vitalAlertItems(); track item.vital) {
+          <div class="vital-alert-row">
+            <span class="vital-alert-name">{{ item.vital }}</span>
+            <span class="vital-alert-value">{{ item.value }}</span>
+            <span class="vital-alert-range">{{ item.normalRange }}</span>
+            <span class="vital-alert-direction">{{ item.direction }}</span>
+          </div>
+        }
+      </div>
+
+      <label class="vital-alert-comment-label">
+        <span>Comentario adicional <small>(opcional)</small></span>
+        <textarea
+          name="vitalAlertComment"
+          rows="3"
+          placeholder="Ej. El residente refirió mareo al levantarse..."
+          [ngModel]="vitalAlertComment()"
+          (ngModelChange)="vitalAlertComment.set($event)"
+        ></textarea>
+      </label>
+
+      <div class="vital-alert-actions">
+        <button type="button" class="vital-alert-btn--close" (click)="closeVitalAlertModal()">
+          Cerrar sin notificar
+        </button>
+        <button
+          type="button"
+          class="vital-alert-btn--send"
+          [disabled]="sendingVitalAlert()"
+          (click)="sendVitalAlertToTutor()"
+        >
+          {{ sendingVitalAlert() ? 'Enviando...' : 'Notificar a Tutor' }}
+        </button>
+      </div>
+    </article>
+  </div>
+}

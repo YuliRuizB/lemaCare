@@ -1,0 +1,819 @@
+<main class="branches-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Sucursales'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="branches-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo corporativo</p>
+        <h1>Sucursales</h1>
+        <p class="topbar-text">
+          Listado de sedes, estado de cada sucursal y comparativo general entre unidades operativas.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="branches-panel">
+      <div class="panel-heading">
+        <div>       
+          <h2>Operacion y comparativo</h2>
+        </div>       
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of summaries(); track summary.title) {
+          <article class="summary-card" [class.teal]="summary.tone === 'teal'" [class.gold]="summary.tone === 'gold'" [class.coral]="summary.tone === 'coral'">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <p>{{ summary.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+            {{ tab }}
+          </button>
+        }
+      </div>
+
+      @if (selectedTab() === 'Operacion') {
+        @if (loadingBranches()) {
+          <section class="records-list">
+            <article class="record-card">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">Firebase</span>
+                  <h3>Cargando sedes...</h3>
+                </div>
+              </div>
+              <p class="alert-copy">Estamos consultando la coleccion branches del customer actual.</p>
+            </article>
+          </section>
+        } @else if (branches().length === 0) {
+          <section class="records-list">
+            <article class="record-card">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">Sin sedes registradas</span>
+                  <h3>Aun no hay sucursales para este customer</h3>
+                </div>
+              </div>
+              <p class="alert-copy">Crea una sucursal desde el tab Alta de sucursal para verla en este listado.</p>
+            </article>
+          </section>
+        } @else {
+          <section class="records-list">
+          @for (branch of branches(); track branch.id) {
+            <article class="record-card">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">{{ branch.city }}</span>
+                  <h3>{{ branch.name }}</h3>
+                  <p class="branch-address">{{ branch.address }}</p>
+                </div>
+                <div class="record-actions">
+                  <span class="score-pill">{{ branch.score }}</span>
+                  <button class="ghost-button small-button" type="button" (click)="editBranch(branch)">Editar</button>
+                </div>
+              </div>
+
+              <div class="branch-chip-row">
+                <span>{{ branch.internalKey }}</span>
+                <span>{{ branch.siteType }}</span>
+                <span>{{ branch.branchStatus }}</span>
+                <span>Apertura: {{ branch.openingDate }}</span>
+              </div>
+
+              <div class="branch-overview">
+                <article class="branch-metric">
+                  <span class="mini-label">Capacidad</span>
+                  <strong>{{ branch.totalSpaces }}</strong>
+                  <small>{{ branch.roomCount }} habitaciones · {{ branch.bedsPerRoom }} camas prom.</small>
+                </article>
+                <article class="branch-metric highlight">
+                  <span class="mini-label">Disponibles</span>
+                  <strong>{{ branch.availableSpaces }}</strong>
+                  <small>{{ branch.isSingleResidentRoom ? 'Habitaciones individuales' : 'Habitaciones mixtas' }}</small>
+                </article>
+                <article class="branch-metric">
+                  <span class="mini-label">Ocupacion</span>
+                  <strong>{{ branch.occupancy }}</strong>
+                  <small>{{ branch.residents }}</small>
+                </article>
+              </div>
+
+              <div class="branch-detail-layout">
+                <section class="branch-detail-card">
+                  <span class="mini-label">Datos de contacto</span>
+                  <h4>{{ branch.mainPhone || 'Telefono pendiente' }}</h4>
+                  <p>{{ branch.branchEmail || 'Correo pendiente' }}</p>
+                </section>
+
+                <section class="branch-detail-card">
+                  <span class="mini-label">Responsable</span>
+                  <h4>{{ branch.branchResponsible || 'Por asignar' }}</h4>
+                  <p>{{ branch.responsibleJobTypeName || branch.responsiblePosition || 'Puesto pendiente' }}</p>
+                  <p>{{ branch.directMobile || 'Telefono pendiente' }}</p>
+                </section>
+
+                <section class="branch-detail-card">
+                  <span class="mini-label">Turnos y personal</span>
+                  <div class="shift-summary-list">
+                    @for (config of branch.shiftConfigs; track config.shift) {
+                      <span>
+                        <strong>{{ config.shift }}</strong>
+                        {{ (config.staffAssignments?.length ?? 0) > 0 ? (config.staffAssignments?.length ?? 0) + ' asignados' : 'Sin personal asignado' }}
+                      </span>
+                    }
+                  </div>
+                </section>
+              </div>
+            </article>
+          }
+          </section>
+        }
+      } @else if (selectedTab() === 'Capacidad') {
+        @if (loadingBranches() || loadingCapacityResidents()) {
+          <section class="records-list">
+            <article class="record-card">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">Capacidad</span>
+                  <h3>Cargando habitaciones y residentes...</h3>
+                </div>
+              </div>
+              <p class="alert-copy">Estamos consultando las habitaciones y residentes asignados por sucursal.</p>
+            </article>
+          </section>
+        } @else if (branches().length === 0) {
+          <section class="records-list">
+            <article class="record-card">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">Sin sucursales</span>
+                  <h3>No hay capacidad para mostrar</h3>
+                </div>
+              </div>
+              <p class="alert-copy">Primero crea una sucursal y sus habitaciones para ver esta tabla.</p>
+            </article>
+          </section>
+        } @else {
+          <section class="records-list">
+            @for (branch of branches(); track branch.id) {
+              <article class="record-card">
+                <div class="record-head">
+                  <div>
+                    <span class="mini-label">Capacidad por habitacion</span>
+                    <h3>{{ branch.name }}</h3>
+                    <p class="branch-address">{{ branch.address }}</p>
+                  </div>
+                </div>
+
+                <div class="capacity-table">
+                  <div class="capacity-table-head">
+                    <span>Habitacion</span>
+                    <span>Piso</span>
+                    <span>Capacidad</span>
+                    <span>Ocupados</span>
+                    <span>Disponibles</span>
+                    <span>Residentes</span>
+                    <span>Detalle</span>
+                  </div>
+
+                  <div class="capacity-table-body">
+                    @for (row of capacityRowsByBranch()[branch.id]; track row.roomId) {
+                      <div class="capacity-table-row">
+                        <span>{{ row.roomName }}</span>
+                        <span>{{ row.floor }}</span>
+                        <span>{{ row.capacity }}</span>
+                        <span>{{ row.occupied }}</span>
+                        <span>{{ row.available }}</span>
+                        <span>{{ getCapacityResidentNames(row.residents) }}</span>
+                        <span>
+                          <button class="ghost-button small-button" type="button" (click)="openCapacityRoomDetail(branch, row)">
+                            Ver
+                          </button>
+                        </span>
+                      </div>
+                    } @empty {
+                      <div class="capacity-table-empty">No hay habitaciones registradas en esta sucursal.</div>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </section>
+        }
+      } @else if (selectedTab() === 'Alta de sucursal') {
+        <form class="branch-form" #branchForm="ngForm" (ngSubmit)="saveBranch()">
+          <section class="form-section admission-tabs-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">Alta de sede</span>
+                <h3>Selecciona que informacion quieres llenar</h3>
+              </div>
+              <span class="panel-badge">Sede operativa</span>
+            </div>
+
+            <div class="form-tabs" aria-label="Secciones del alta de sucursal">
+              @for (tab of branchFormTabs; track tab) {
+                <button class="form-tab" type="button" [class.active]="selectedBranchFormTab() === tab" (click)="selectBranchFormTab(tab)">
+                  {{ tab }}
+                </button>
+              }
+            </div>
+          </section>
+
+          @if (selectedBranchFormTab() === 'Informacion') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">1. Infomracion</span>
+                <h3>Datos base de la sucursal</h3>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Nombre de la sucursal</span>
+                <input name="branchName" type="text" required [(ngModel)]="branchDraft.name" />
+              </label>
+
+              <label class="field">
+                <span>Clave interna</span>
+                <input name="internalKeyPreview" type="text" [value]="getDraftInternalKey()" readonly />
+                <small>Se genera con municipio/ciudad + colonia/nombre + consecutivo.</small>
+              </label>
+
+              <label class="field">
+                <span>Tipo de sede</span>
+                <select name="siteType" [(ngModel)]="branchDraft.siteType">
+                  @for (option of siteTypeOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Estatus</span>
+                <select name="branchStatus" [(ngModel)]="branchDraft.branchStatus">
+                  @for (option of branchStatusOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Fecha de apertura</span>
+                <input name="openingDate" type="date" [(ngModel)]="branchDraft.openingDate" />
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Ubicacion') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">2. Ubicacion</span>
+                <h3>Operacion y contacto territorial</h3>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Pais</span>
+                <input name="country" type="text" [(ngModel)]="branchDraft.country" />
+              </label>
+              <label class="field">
+                <span>Estado</span>
+                <input name="state" type="text" [(ngModel)]="branchDraft.state" />
+              </label>
+              <label class="field">
+                <span>Municipio / ciudad</span>
+                <input name="municipality" type="text" [(ngModel)]="branchDraft.municipality" />
+              </label>
+              <label class="field">
+                <span>Colonia</span>
+                <input name="neighborhood" type="text" [(ngModel)]="branchDraft.neighborhood" />
+              </label>
+              <label class="field">
+                <span>Calle</span>
+                <input name="street" type="text" [(ngModel)]="branchDraft.street" />
+              </label>
+              <label class="field">
+                <span>Codigo postal</span>
+                <input name="zipCode" type="text" [(ngModel)]="branchDraft.zipCode" />
+              </label>
+              <label class="field wide">
+                <span>Referencias</span>
+                <textarea name="references" rows="2" [(ngModel)]="branchDraft.references"></textarea>
+              </label>
+              <label class="field wide">
+                <span>Ubicacion en mapa opcional</span>
+                <input name="mapLocation" type="text" placeholder="Link de Google Maps o coordenadas" [(ngModel)]="branchDraft.mapLocation" />
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Contacto') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">3. Contacto</span>
+                <h3>Responsable de sede</h3>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Telefono principal</span>
+                <input name="mainPhone" type="tel" [(ngModel)]="branchDraft.mainPhone" />
+              </label>
+              <label class="field">
+                <span>Correo de la sucursal</span>
+                <input name="branchEmail" type="email" [(ngModel)]="branchDraft.branchEmail" />
+              </label>
+              <label class="field">
+                <span>Area</span>
+                <select
+                  name="responsibleArea"
+                  [ngModel]="branchDraft.responsibleAreaId"
+                  (ngModelChange)="selectResponsibleArea($event)"
+                >
+                  <option value="">Selecciona area</option>
+                  @for (area of areaOptions(); track area.id) {
+                    <option [ngValue]="area.id">{{ area.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Puesto</span>
+                <select
+                  name="responsibleJobType"
+                  [ngModel]="branchDraft.responsibleJobTypeId"
+                  (ngModelChange)="selectResponsibleJobType($event)"
+                  [disabled]="!branchDraft.responsibleAreaId"
+                >
+                  <option value="">Selecciona puesto</option>
+                  @for (jobType of getResponsibleJobTypes(); track jobType.id) {
+                    <option [ngValue]="jobType.id">{{ jobType.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Turno</span>
+                <select
+                  name="responsibleShift"
+                  [ngModel]="branchDraft.responsibleShift"
+                  (ngModelChange)="selectResponsibleShift($event)"
+                  [disabled]="!branchDraft.responsibleJobTypeId"
+                >
+                  <option value="">Selecciona turno</option>
+                  @for (shift of responsibleShiftOptions; track shift) {
+                    <option [ngValue]="shift">{{ shift }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Responsable de sede</span>
+                <select
+                  name="branchResponsible"
+                  [ngModel]="branchDraft.branchResponsibleId"
+                  (ngModelChange)="selectBranchResponsible($event)"
+                  [disabled]="loadingResponsibleStaff() || !branchDraft.responsibleShift"
+                >
+                  <option value="">
+                    {{ loadingResponsibleStaff() ? 'Cargando personal...' : branchDraft.responsibleShift && responsibleStaffOptions().length === 0 ? 'Sin responsables para este puesto y turno' : 'Selecciona personal' }}
+                  </option>
+                  @for (staff of responsibleStaffOptions(); track staff.id) {
+                    <option [ngValue]="staff.id">{{ staff.name }} · {{ staff.shiftName || staff.shiftRangeLabel || staff.shift || 'Sin horario' }} · {{ staff.phone || 'Sin celular' }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Celular directo</span>
+                <input name="directMobile" type="tel" [(ngModel)]="branchDraft.directMobile" readonly />
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Capacidad') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">4. Capacidad</span>
+                <h3>Habitaciones, camas y tipo de atencion</h3>
+              </div>
+            </div>
+
+            <div class="rooms-head">
+              <div>
+                <span class="mini-label">Habitaciones</span>
+                <strong>{{ branchDraft.rooms.length }} habitaciones · {{ getDraftTotalSpaces() }} camas</strong>
+              </div>
+              <button class="ghost-button" type="button" (click)="addRoom()">Agregar habitacion</button>
+            </div>
+
+            <div class="rooms-list">
+              @for (room of branchDraft.rooms; track room.id; let index = $index) {
+                <article class="room-card">
+                  <div class="form-grid room-grid">
+                    <label class="field">
+                      <span>Nombre de habitacion</span>
+                      <input [name]="'roomName' + index" type="text" [(ngModel)]="room.name" />
+                    </label>
+
+                    <label class="field">
+                      <span>Cantidad de camas</span>
+                      <input [name]="'roomBeds' + index" type="number" min="1" [(ngModel)]="room.beds" />
+                    </label>
+
+                    <label class="field">
+                      <span>Nivel / piso</span>
+                      <select [name]="'roomFloor' + index" [(ngModel)]="room.floor">
+                        <option value="Planta baja">Planta baja</option>
+                        <option value="Primer piso">Primer piso</option>
+                        <option value="Segundo piso">Segundo piso</option>
+                        <option value="Tercer piso">Tercer piso</option>
+                      </select>
+                    </label>
+
+                    <label class="field">
+                      <span>Cuenta con ventanas</span>
+                      <select [name]="'roomWindows' + index" [(ngModel)]="room.hasWindows">
+                        <option [ngValue]="true">Si</option>
+                        <option [ngValue]="false">No</option>
+                      </select>
+                    </label>
+
+                    <label class="field">
+                      <span>Cuenta con cajonera</span>
+                      <select [name]="'roomDresser' + index" [(ngModel)]="room.hasDresser">
+                        <option [ngValue]="true">Si</option>
+                        <option [ngValue]="false">No</option>
+                      </select>
+                    </label>
+
+                    <label class="field">
+                      <span>Baño propio</span>
+                      <select [name]="'roomBathroom' + index" [(ngModel)]="room.hasPrivateBathroom">
+                        <option [ngValue]="true">Si</option>
+                        <option [ngValue]="false">No</option>
+                      </select>
+                    </label>
+
+                    <div class="room-actions">
+                      <span class="room-type">{{ (room.beds || 0) === 1 ? '1 residente' : 'Compartida' }}</span>
+                      <button class="remove-button" type="button" (click)="removeRoom(index)">Quitar</button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Costos') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">5. Costos</span>
+                <h3>Tarifas base por sede</h3>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Habitacion compartida</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="sharedRoomCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.sharedRoom" />
+                </div>
+                <small>Costo en pesos por estancia compartida.</small>
+              </label>
+
+              <label class="field">
+                <span>Habitacion individual</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="individualRoomCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.individualRoom" />
+                </div>
+                <small>Costo en pesos por estancia individual.</small>
+              </label>
+
+              <label class="field">
+                <span>Costo por dia diario</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="dailyDayCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.dailyDay" />
+                </div>
+                <small>Tarifa diaria en horario diurno.</small>
+              </label>
+
+              <label class="field">
+                <span>Costo por noche diario</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="dailyNightCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.dailyNight" />
+                </div>
+                <small>Tarifa diaria en horario nocturno.</small>
+              </label>
+
+              <label class="field">
+                <span>Costo por hora</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="hourlyCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.hourly" />
+                </div>
+                <small>Tarifa por hora en pesos.</small>
+              </label>
+
+              <label class="field">
+                <span>Costo de penalizacion</span>
+                <div class="money-field">
+                  <span>$</span>
+                  <input name="penaltyCost" type="number" min="0" step="0.01" placeholder="0.00" [(ngModel)]="branchDraft.costs.penalty" />
+                </div>
+                <small>Monto de penalizacion en pesos para la sede.</small>
+              </label>
+            </div>
+
+            <div class="form-actions costs-form-actions">
+              <p>Puedes guardar los cambios de finanzas de la sede desde este bloque.</p>
+              <button class="save-button secondary-save" type="submit" [disabled]="branchForm.invalid || savingBranch()">
+                {{ savingBranch() ? 'Guardando costos...' : 'Guardar cambios de finanzas' }}
+              </button>
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Personal') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">5. Personal</span>
+                <h3>Personal</h3>
+              </div>
+            </div>
+
+            <div class="shift-tabs">
+              @for (config of branchDraft.shiftConfigs; track config.shift) {
+                <button
+                  class="shift-tab"
+                  type="button"
+                  [class.active]="selectedShiftConfig() === config.shift"
+                  (click)="selectShiftConfig(config.shift)"
+                >
+                  {{ config.shift === 'Matutino' ? 'Turno dia' : 'Turno noche' }}
+                </button>
+              }
+            </div>
+
+            <div class="shift-config-list">
+              @for (config of branchDraft.shiftConfigs; track config.shift; let index = $index) {
+                @if (selectedShiftConfig() === config.shift) {
+                  <article class="shift-config-card">
+                  <div class="shift-title">
+                    <span class="mini-label">Turno</span>
+                    <strong>{{ config.shift === 'Matutino' ? 'Turno dia' : 'Turno noche' }}</strong>
+                  </div>
+
+                  <div class="rooms-head">
+                    <div>
+                      <span class="mini-label">Agregar personal</span>
+                      <strong>Selecciona area, puesto y persona</strong>
+                    </div>
+                  </div>
+
+                  <div class="form-grid staff-add-grid">
+                    <label class="field">
+                      <span>Area</span>
+                      <select
+                        [name]="'staffArea' + index"
+                        [ngModel]="config.staffAreaId"
+                        (ngModelChange)="selectStaffArea(config, $event)"
+                      >
+                        <option value="">Selecciona area</option>
+                        @for (area of areaOptions(); track area.id) {
+                          <option [ngValue]="area.id">{{ area.name }}</option>
+                        }
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Puesto</span>
+                      <select
+                        [name]="'staffJobType' + index"
+                        [ngModel]="config.staffJobTypeId"
+                        (ngModelChange)="selectStaffJobType(config, $event)"
+                        [disabled]="!config.staffAreaId"
+                      >
+                        <option value="">Selecciona puesto</option>
+                        @for (jobType of getStaffJobTypes(config); track jobType.id) {
+                          <option [ngValue]="jobType.id">{{ jobType.name }}</option>
+                        }
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Empleado</span>
+                      <select [name]="'staffPerson' + index" [(ngModel)]="config.staffPersonId" [disabled]="!config.staffJobTypeId">
+                        <option value="">
+                          {{ config.staffJobTypeId && getStaffAssignmentOptions(config).length === 0 ? 'Sin empleados para este puesto y turno' : 'Selecciona persona' }}
+                        </option>
+                        @for (person of getStaffAssignmentOptions(config); track person.id) {
+                          <option [ngValue]="person.id">{{ person.name }} · {{ person.shiftName || person.shiftRangeLabel || person.shift || 'Sin horario' }}</option>
+                        }
+                      </select>
+                    </label>
+                    <div class="room-actions staff-add-action">
+                      <button class="ghost-button" type="button" (click)="addStaffAssignment(config)">Agregar personal</button>
+                    </div>
+                  </div>
+
+                  <div class="compact-list staff-assignment-list">
+                    @if ((config.staffAssignments ?? []).length === 0) {
+                      <div class="compact-row">
+                        <strong>Sin personal asignado</strong>
+                        <span>Agrega al menos una persona para este turno</span>
+                        <small>Pendiente</small>
+                      </div>
+                    } @else {
+                      @for (assignment of config.staffAssignments; track assignment.id; let assignmentIndex = $index) {
+                        <div class="compact-row">
+                          <strong>{{ assignment.personName }}</strong>
+                          <span>{{ assignment.areaName }} · {{ assignment.jobTypeName }} · {{ assignment.shift }}</span>
+                          <button class="remove-button compact-remove" type="button" (click)="removeStaffAssignment(config, assignmentIndex)">Quitar</button>
+                        </div>
+                      }
+                    }
+                  </div>
+                  </article>
+                }
+              }
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Documentos') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <div>
+                <span class="card-label">6. Documentos de la sucursal</span>
+                <h3>Expediente administrativo</h3>
+              </div>
+            </div>
+
+            <div class="document-upload-grid">
+              <label class="upload-card">
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" (change)="uploadBranchDocument('license', $event)" />
+                <span class="upload-title">Subir licencia</span>
+                <strong>{{ branchDraft.documents.license || 'Pendiente' }}</strong>
+              </label>
+
+              <label class="upload-card">
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" (change)="uploadBranchDocument('permits', $event)" />
+                <span class="upload-title">Subir permisos</span>
+                <strong>{{ branchDraft.documents.permits || 'Pendiente' }}</strong>
+              </label>
+
+              <label class="upload-card">
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" (change)="uploadBranchDocument('contractModel', $event)" />
+                <span class="upload-title">Subir contrato modelo</span>
+                <strong>{{ branchDraft.documents.contractModel || 'Pendiente' }}</strong>
+              </label>
+
+              <label class="upload-card">
+                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" (change)="uploadBranchDocument('internalAdminDocuments', $event)" />
+                <span class="upload-title">Subir documentos internos</span>
+                <strong>{{ branchDraft.documents.internalAdminDocuments || 'Pendiente' }}</strong>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedBranchFormTab() === 'Capacidad') {
+          <section class="capacity-panel">
+            <article>
+              <span class="mini-label">Capacidad total</span>
+              <strong>{{ getDraftTotalSpaces() }}</strong>
+              <p>habitaciones x camas por habitacion</p>
+            </article>
+            <article>
+              <span class="mini-label">Espacios ocupados</span>
+              <strong>0</strong>
+              <p>nueva sucursal sin residentes asignados</p>
+            </article>
+            <article class="available-card">
+              <span class="mini-label">Espacios disponibles</span>
+              <strong>{{ getDraftAvailableSpaces() }}</strong>
+              <p>capacidad libre para nuevos ingresos</p>
+            </article>
+          </section>
+          }
+
+          <div class="form-actions">
+            <p>Al guardar, la sucursal se registra en Sistema .</p>
+            <button class="save-button" type="submit" [disabled]="branchForm.invalid || savingBranch()">
+              {{ savingBranch() ? 'Guardando sucursal...' : editingBranchId() ? 'Actualizar sucursal' : 'Guardar sucursal' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <section class="records-list">
+          @for (alert of alerts; track alert.branch + alert.title) {
+            <article class="record-card" [class.high]="alert.severity === 'Alta'" [class.medium]="alert.severity === 'Media'" [class.low]="alert.severity === 'Baja'">
+              <div class="record-head">
+                <div>
+                  <span class="mini-label">{{ alert.branch }}</span>
+                  <h3>{{ alert.title }}</h3>
+                </div>
+                <span class="alert-pill">{{ alert.severity }}</span>
+              </div>
+              <p class="alert-copy">{{ alert.detail }}</p>
+              <small class="alert-time">{{ alert.time }}</small>
+            </article>
+          }
+        </section>
+      }
+    </section>
+  </section>
+</main>
+
+@if (selectedCapacityRoomDetail(); as detail) {
+  <div class="capacity-room-modal-backdrop" (click)="closeCapacityRoomDetail()">
+    <section class="capacity-room-modal" (click)="$event.stopPropagation()">
+      <div class="record-head">
+        <div>
+          <span class="mini-label">{{ detail.branchName }}</span>
+          <h3>{{ detail.room.roomName }}</h3>
+          <p class="branch-address">
+            Piso: {{ detail.room.floor }} · Capacidad: {{ detail.room.capacity }} · Ocupados: {{ detail.room.occupied }} · Disponibles: {{ detail.room.available }}
+          </p>
+        </div>
+        <button class="ghost-button" type="button" (click)="closeCapacityRoomDetail()">Cerrar</button>
+      </div>
+
+      @if (detail.room.residents.length) {
+        <div class="capacity-room-resident-list">
+          @for (resident of detail.room.residents; track resident.id) {
+            <article class="capacity-room-resident-card">
+              <span class="mini-label">Residente</span>
+              <h4>{{ resident.name }}</h4>
+              <p>Edad: {{ resident.age ?? 'Pendiente' }}</p>
+              <p>Estatus: {{ resident.status }}</p>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="capacity-room-empty">
+          No hay residentes asociados a esta habitacion.
+        </div>
+      }
+    </section>
+  </div>
+}

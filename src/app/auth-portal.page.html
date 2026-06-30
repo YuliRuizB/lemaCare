@@ -1,0 +1,159 @@
+<main class="portal-shell">
+  @if (toast(); as notice) {
+    <div class="toast" [class.error]="notice.tone === 'error'" [class.success]="notice.tone === 'success'">
+      <span>{{ notice.text }}</span>
+      <button class="toast-close" type="button" (click)="dismissToast()">Cerrar</button>
+    </div>
+  }
+
+  <section class="portal-hero" [class.register-layout]="isRegisterMode()">
+    @if (!isRegisterMode()) {
+      <div class="brand-panel">
+        <p class="eyebrow">Plataforma institucional</p>
+        <img
+          class="brand-logo"
+          src="/lema-care-logo.png"
+          alt="Lema Care, Sistema del Adulto Mayor"
+        />
+        <h1>Sistema del Adulto Mayor</h1>
+        <p class="lead">
+          Portal para administradores con acceso validado, control de roles y relación directa con
+          la unidad médica o asilo a la que pertenece cada usuario.
+        </p>
+      </div>
+    }
+
+    <aside class="access-panel" [class.access-panel-register]="isRegisterMode()">
+      <div class="status-head">
+        <p class="status-kicker">
+          {{ isRegisterMode() ? 'Alta de administradores' : 'Acceso seguro' }}
+        </p>
+        <h2>{{ isRegisterMode() ? 'Crear cuenta' : 'Iniciar sesión' }}</h2>
+        <p class="status-copy">
+          @if (isRegisterMode()) {
+            Registra un administrador, asígnalo a una unidad de atención.
+          } @else {
+            Accede al portal. Si el correo aún no fue validado, el home permanecerá bloqueado.
+          }
+        </p>
+      </div>
+
+      @if (isRegisterMode()) {
+        <form class="auth-form" [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+          <label class="field">
+            <span>Nombre completo</span>
+            <input formControlName="name" type="text" placeholder="Nombre" />
+          </label>
+
+          <label class="field">
+            <span>Correo electrónico</span>
+            <input formControlName="email" type="email" placeholder="admin@lemacare.com" />
+          </label>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Teléfono</span>
+              <input formControlName="phone" type="tel" placeholder="Número de contacto" />
+            </label>
+
+            <label class="field">
+              <span>Turno</span>
+              <select formControlName="shift">
+                <option value="">Selecciona un turno</option>
+                <option value="Matutino">Matutino</option>
+                <option value="Vespertino">Vespertino</option>
+                <option value="Nocturno">Nocturno</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Dirección</span>
+            <input formControlName="address" type="text" placeholder="Dirección del administrador" />
+          </label>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Contraseña</span>
+              <input formControlName="password" type="password" placeholder="Mínimo 8 caracteres" />
+            </label>
+
+            <label class="field">
+              <span>Confirmar contraseña</span>
+              <input
+                formControlName="confirmPassword"
+                type="password"
+                placeholder="Repite la contraseña"
+              />
+            </label>
+          </div>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Unidad de atención</span>
+              <select formControlName="customerId">
+                <option value="">Selecciona una unidad</option>
+                @for (customer of customers(); track customer.id) {
+                  <option [value]="customer.id">{{ customer.name }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Puesto asignado</span>
+              <select formControlName="roleId">
+                <option value="">Selecciona un puesto</option>
+                @for (role of roles(); track role.id) {
+                  <option [value]="role.id">{{ role.name }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <p class="helper-copy">
+            @if (loadingCatalogs()) {
+              Cargando customers y roles activos...
+            } @else {
+              Al completar el registro se enviará un correo de verificación. Hasta validarlo no se
+              permitirá el acceso al home.
+            }
+          </p>
+
+          <button class="primary-action" type="submit" [disabled]="submitting() || loadingCatalogs()">
+            {{ submitting() ? 'Registrando...' : 'Crear cuenta' }}
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          <p>¿Ya tienes acceso?</p>
+          <a class="portal-link" routerLink="/login">Volver al login</a>
+        </div>
+      } @else {
+        <form class="auth-form" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+          <label class="field">
+            <span>Correo electrónico</span>
+            <input formControlName="email" type="email" placeholder="correo@lemacare.com" />
+          </label>
+
+          <label class="field">
+            <span>Contraseña</span>
+            <input formControlName="password" type="password" placeholder="Ingresa tu contraseña" />
+          </label>
+
+          <button class="link-button forgot-link" type="button" (click)="sendResetPassword()">
+            Olvidé mi contraseña
+          </button>
+
+          <button class="primary-action" type="submit" [disabled]="submitting()">
+            {{ submitting() ? 'Ingresando...' : 'Entrar al portal' }}
+          </button>
+        </form>
+
+        <div class="auth-footer">
+          <p>¿Aún no tienes cuenta?</p>
+          <a class="portal-link" routerLink="/register">Registrarme</a>
+        </div>
+      }
+    </aside>
+  </section>
+</main>

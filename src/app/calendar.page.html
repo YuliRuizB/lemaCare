@@ -1,0 +1,505 @@
+<main class="calendar-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Calendario'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="calendar-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo operativo</p>
+        <h1>Calendario</h1>
+        <p class="topbar-text">
+          Vista mensual de eventos para seguimiento por sede, coordinacion operativa y agenda institucional.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="calendar-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Agenda institucional</p>
+          <h2>Eventos por mes y sede</h2>
+        </div>
+
+        <div class="toolbar">
+          <label class="branch-filter">
+            <span>Vista por sede</span>
+            <select
+              name="calendarBranchFilter"
+              [ngModel]="selectedBranchId()"
+              (ngModelChange)="changeBranch($event)"
+            >
+              <option [ngValue]="allBranchesValue">Todas las sedes</option>
+              @for (branch of branchOptions(); track branch.id) {
+                <option [ngValue]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <section class="summary-strip">
+        <article class="summary-card">
+          <span class="card-label">Mes activo</span>
+          <strong>{{ monthLabel() }}</strong>
+          <p>Vista mensual para {{ currentBranchLabel() }}.</p>
+          <button class="ghost-button summary-action-button" type="button" (click)="openAddEventModal()">Agregar evento</button>
+        </article>
+        <article class="summary-card">
+          <span class="card-label">Eventos del mes</span>
+          <strong>{{ highlightedEvents().length }}</strong>
+          <p>Actividades programadas en la agenda institucional.</p>
+        </article>
+      </section>
+
+      <div class="calendar-tabs">
+        <button
+          class="calendar-tab"
+          type="button"
+          [class.active]="selectedViewTab() === 'Calendario'"
+          (click)="selectedViewTab.set('Calendario')"
+        >
+          Calendario
+        </button>
+        <button
+          class="calendar-tab"
+          type="button"
+          [class.active]="selectedViewTab() === 'Agenda del Mes'"
+          (click)="selectedViewTab.set('Agenda del Mes')"
+        >
+          Agenda del Mes
+        </button>
+      </div>
+
+      @if (selectedViewTab() === 'Calendario') {
+        <section class="calendar-layout">
+          <article class="calendar-card">
+            <div class="calendar-toolbar">
+              <button class="ghost-button" type="button" (click)="previousMonth()">Mes anterior</button>
+              <h3>{{ monthLabel() }}</h3>
+              <button class="ghost-button" type="button" (click)="nextMonth()">Mes siguiente</button>
+            </div>
+
+            <div class="week-header">
+              @for (day of weekDays; track day) {
+                <span>{{ day }}</span>
+              }
+            </div>
+
+            <div class="calendar-grid">
+              @for (day of calendarDays(); track day.date.toISOString()) {
+                <article class="calendar-day" [class.outside]="!day.inCurrentMonth" [class.today]="day.isToday">
+                  <header>
+                    <span>{{ day.dayNumber }}</span>
+                  </header>
+
+                  <div class="day-events">
+                    @for (event of day.events.slice(0, 2); track event.id) {
+                      <div class="day-event" (click)="openEditEventModal(event)">
+                        <strong>{{ getEventTimeLabel(event) }}</strong>
+                        <span>{{ event.title }}</span>
+                      </div>
+                    }
+                    @if (day.events.length > 2) {
+                      <button class="day-more-btn" type="button" (click)="$event.stopPropagation(); openDayModal(day)">
+                        +{{ day.events.length - 2 }} más
+                      </button>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </article>
+        </section>
+      }
+
+      @if (selectedViewTab() === 'Agenda del Mes') {
+        <section class="calendar-layout">
+          <article class="events-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Agenda del mes</span>
+                <h3>Eventos programados</h3>
+              </div>
+            </div>
+
+            <div class="events-list">
+              @for (event of highlightedEvents(); track event.id) {
+                <article class="event-item" (click)="openEditEventModal(event)">
+                  <div class="event-date">
+                    <strong>{{ getEventDayLabel(event) }}</strong>
+                    <span>{{ getEventTimeLabel(event) }}</span>
+                  </div>
+                  <div class="event-copy">
+                    <span class="event-category">{{ getEventTypeLabel(event) }}</span>
+                    <strong>{{ event.title }}</strong>
+                    <p>{{ event.notes }}</p>
+                    <small>{{ getEventBranchLabel(event) }}</small>
+                  </div>
+                </article>
+              } @empty {
+                <article class="empty-card">
+                  <span class="card-label">Sin eventos</span>
+                  <h3>No hay eventos para esta sede</h3>
+                  <p>Cambia la sede o navega a otro mes para revisar mas actividades.</p>
+                </article>
+              }
+            </div>
+          </article>
+        </section>
+      }
+    </section>
+  </section>
+</main>
+
+@if (addEventModalOpen()) {
+  <div class="modal-backdrop" (click)="closeAddEventModal()">
+    <section class="calendar-modal" (click)="$event.stopPropagation()">
+
+      <div class="modal-head">
+        <div>
+          <span class="card-label">Calendario</span>
+          <h3>{{ editingEventId() ? 'Editar evento' : 'Nuevo evento' }}</h3>
+        </div>
+        <button class="modal-close" type="button" (click)="closeAddEventModal()" aria-label="Cerrar">&#x2715;</button>
+      </div>
+
+      <div class="modal-body">
+        <form class="event-form">
+
+          <div class="form-section">
+            <span class="form-section-label">Detalles del evento</span>
+
+            <label class="event-field">
+              <span>Titulo del evento *</span>
+              <input
+                name="eventTitle"
+                type="text"
+                placeholder="Ej. Taller de memoria, Visita medica…"
+                [(ngModel)]="addEventDraft.title"
+              />
+            </label>
+
+            <div class="event-field">
+              <span>Tipo de evento *</span>
+              <div class="type-chips">
+                @for (option of eventTypeOptions; track option.key) {
+                  <button
+                    type="button"
+                    class="type-chip"
+                    [class.active]="addEventDraft.type === option.key"
+                    (click)="updateEventType(option.key)"
+                  >
+                    <span class="type-chip-icon">{{ option.icon }}</span>
+                    <span class="type-chip-label">{{ option.displayName }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (addEventDraft.type) {
+              <div class="event-field">
+                <span>Subcategoria *</span>
+                <div class="subtype-chips">
+                  @for (option of getEventSubTypeOptions(); track option.key) {
+                    <button
+                      type="button"
+                      class="subtype-chip"
+                      [class.active]="addEventDraft.subType === option.key"
+                      (click)="addEventDraft.subType = option.key"
+                    >
+                      {{ option.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="event-field-row">
+              <label class="event-field">
+                <span>Fecha y hora de inicio *</span>
+                <input
+                  name="eventStartAt"
+                  type="datetime-local"
+                  [(ngModel)]="addEventDraft.startAt"
+                />
+              </label>
+
+              <label class="event-field">
+                <span>Fecha y hora de fin</span>
+                <input
+                  name="eventEndAt"
+                  type="datetime-local"
+                  [(ngModel)]="addEventDraft.endAt"
+                />
+              </label>
+            </div>
+
+            <div class="event-switches-card">
+              <div class="event-switch-item">
+                <div>
+                  <p class="switch-label">Todo el dia</p>
+                  <p class="switch-hint">El evento ocupa el dia completo</p>
+                </div>
+                <label class="event-switch">
+                  <input name="eventallDay" type="checkbox" [(ngModel)]="addEventDraft.allday" />
+                  <span class="event-switch-slider"></span>
+                </label>
+              </div>
+              <div class="event-switch-item">
+                <div>
+                  <p class="switch-label">Activo</p>
+                  <p class="switch-hint">El evento es visible en el calendario</p>
+                </div>
+                <label class="event-switch">
+                  <input name="activeDay" type="checkbox" [(ngModel)]="addEventDraft.active" />
+                  <span class="event-switch-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <label class="event-field">
+              <span>Notas</span>
+              <textarea
+                name="eventNotes"
+                rows="3"
+                placeholder="Informacion adicional del evento…"
+                [(ngModel)]="addEventDraft.notes"
+              ></textarea>
+            </label>
+          </div>
+
+          <div class="form-section">
+            <span class="form-section-label">Dirigido a *</span>
+
+            <div class="target-chips">
+              @for (opt of targetTypeOptions; track opt.value) {
+                <button
+                  type="button"
+                  class="target-chip"
+                  [class.active]="addEventDraft.targetType === opt.value"
+                  (click)="updateEventTargetType(opt.value)"
+                >
+                  <span class="chip-icon">{{ opt.icon }}</span>
+                  <span class="chip-label">{{ opt.label }}</span>
+                </button>
+              }
+            </div>
+
+            @if (addEventDraft.targetType === 'resident') {
+              <label class="event-field">
+                <span>Selecciona residente</span>
+                <div class="picker-row">
+                  <select name="eventResidents" [(ngModel)]="addEventDraft.uidResident">
+                    <option value="">Elige un residente…</option>
+                    @for (resident of residentTargetOptions(); track resident.id) {
+                      <option [ngValue]="resident.id">{{ resident.name }}</option>
+                    }
+                  </select>
+                  <button class="btn-add" type="button" (click)="addResidentToGuestList()">+ Agregar</button>
+                </div>
+                @if (residentTargetOptions().length === 0) {
+                  <p class="picker-hint-warn">Selecciona una sede especifica para ver residentes.</p>
+                }
+              </label>
+            }
+
+            @if (addEventDraft.targetType === 'group') {
+              <label class="event-field">
+                <span>Selecciona residentes del grupo</span>
+                <div class="picker-row">
+                  <select name="eventGroups" multiple [(ngModel)]="selectedGroupResidentIds">
+                    @for (resident of residentTargetOptions(); track resident.id) {
+                      <option [ngValue]="resident.id">{{ resident.name }}</option>
+                    }
+                  </select>
+                  <button class="btn-add btn-add--multi" type="button" (click)="addGroupToGuestList()">+ Agregar</button>
+                </div>
+                @if (residentTargetOptions().length === 0) {
+                  <p class="picker-hint-warn">Selecciona una sede especifica para ver residentes.</p>
+                } @else {
+                  <p class="picker-hint">Manten Ctrl / Cmd para seleccionar varios.</p>
+                }
+              </label>
+            }
+
+            @if (addEventDraft.targetType === 'groupFamily') {
+              <label class="event-field">
+                <span>Selecciona residentes (incluye sus familiares)</span>
+                <div class="picker-row">
+                  <select name="eventGroupFamilies" multiple [(ngModel)]="selectedGroupFamilyResidentIds">
+                    @for (resident of residentTargetOptions(); track resident.id) {
+                      <option [ngValue]="resident.id">{{ resident.name }}</option>
+                    }
+                  </select>
+                  <button class="btn-add btn-add--multi" type="button" (click)="addGroupFamilyToGuestList()">+ Agregar</button>
+                </div>
+                @if (residentTargetOptions().length === 0) {
+                  <p class="picker-hint-warn">Selecciona una sede especifica para ver residentes.</p>
+                } @else {
+                  <p class="picker-hint">Manten Ctrl / Cmd para seleccionar varios.</p>
+                }
+              </label>
+            }
+
+            @if (addEventDraft.targetType === 'family') {
+              <label class="event-field">
+                <span>Selecciona familiares</span>
+                <div class="picker-row">
+                  <select name="eventFamilies" multiple [(ngModel)]="selectedFamilyIds">
+                    @for (family of familyTargetOptions(); track family.id + family.uidResident) {
+                      <option [ngValue]="family.uidResident">{{ family.familyName }}</option>
+                    }
+                  </select>
+                  <button class="btn-add btn-add--multi" type="button" (click)="addFamilyToGuestList()">+ Agregar</button>
+                </div>
+                @if (familyTargetOptions().length === 0) {
+                  <p class="picker-hint-warn">Selecciona una sede especifica para ver familiares.</p>
+                } @else {
+                  <p class="picker-hint">Manten Ctrl / Cmd para seleccionar varios.</p>
+                }
+              </label>
+            }
+
+            @if (addEventDraft.targetType === 'internal') {
+              <div class="event-field-row">
+                <label class="event-field event-field--narrow">
+                  <span>Area</span>
+                  <select
+                    name="eventInternalAreas"
+                    [ngModel]="selectedInternalAreaId"
+                    (ngModelChange)="changeInternalArea($event)"
+                  >
+                    <option value="">Selecciona area…</option>
+                    @for (area of internalAreaOptions(); track area.id) {
+                      <option [ngValue]="area.id">{{ area.name }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="event-field">
+                  <span>Personal</span>
+                  <div class="picker-row">
+                    <select name="eventInternalStaff" multiple [(ngModel)]="selectedInternalStaffIds">
+                      @for (staff of internalStaffOptions(); track staff.id) {
+                        <option [ngValue]="staff.id">{{ staff.name }}</option>
+                      }
+                    </select>
+                    <button class="btn-add btn-add--multi" type="button" (click)="addStaffToGuestList()">+ Agregar</button>
+                  </div>
+                  @if (selectedInternalAreaId && internalStaffOptions().length === 0) {
+                    <p class="picker-hint-warn">No hay personal en esta area para la sede actual.</p>
+                  } @else if (internalStaffOptions().length > 0) {
+                    <p class="picker-hint">Manten Ctrl / Cmd para seleccionar varios.</p>
+                  }
+                </label>
+              </div>
+            }
+
+            @if (addEventDraft.targetType) {
+              <div class="guest-list-section">
+                <p class="guest-list-title">
+                  Lista de invitados
+                  <span class="guest-badge">{{ guestList().length }}</span>
+                </p>
+                @if (guestList().length === 0) {
+                  <p class="guest-list-empty">Selecciona personas arriba y presiona "+ Agregar".</p>
+                } @else {
+                  <ul class="guest-list">
+                    @for (guest of guestList(); track guest.uid) {
+                      <li class="guest-list-item">
+                        <div class="guest-avatar">{{ guest.name.charAt(0).toUpperCase() }}</div>
+                        <span class="guest-name">{{ guest.name }}</span>
+                        <button class="guest-remove-btn" type="button" (click)="removeFromGuestList(guest.uid)" aria-label="Quitar">&#x2715;</button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="form-section">
+            <span class="form-section-label">Imagen (opcional)</span>
+            <label class="event-field">
+              <span>Adjuntar imagen</span>
+              <input name="eventEvidenceUrls" type="file" accept="image/*" />
+            </label>
+          </div>
+
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" type="button" (click)="closeAddEventModal()">Cancelar</button>
+        <button class="btn-primary" type="button" (click)="saveAddEventDraft()">
+          {{ editingEventId() ? 'Guardar cambios' : 'Agregar evento' }}
+        </button>
+      </div>
+
+    </section>
+  </div>
+}
+
+@if (dayModalOpen()) {
+  <div class="modal-backdrop" (click)="closeDayModal()">
+    <section class="calendar-modal day-modal" (click)="$event.stopPropagation()">
+
+      <div class="modal-head">
+        <div>
+          <span class="card-label">Eventos del dia  </span>
+          <h3>{{ dayModalLabel() }}</h3>
+        </div>
+        <button class="modal-close" type="button" (click)="closeDayModal()" aria-label="Cerrar">&#x2715;</button>
+      </div>
+
+      <div class="day-modal-list">
+        @for (event of dayModalEvents(); track event.id) {
+          <article class="day-modal-event" (click)="closeDayModal(); openEditEventModal(event)">
+            <div class="day-modal-time">{{ getEventTimeLabel(event) }}</div>
+            <div class="day-modal-info">
+              <span class="event-category">{{ getEventTypeLabel(event) }}</span>
+              <strong>{{ event.title }}</strong>
+              @if (event.notes) {
+                <p>{{ event.notes }}</p>
+              }
+            </div>
+          </article>
+        }
+      </div>
+
+    </section>
+  </div>
+}

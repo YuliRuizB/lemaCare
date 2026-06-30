@@ -1,0 +1,631 @@
+<main class="finance-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Finanzas'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="finance-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo financiero</p>
+        <h1>Finanzas</h1>
+        <p class="topbar-text">
+          Control de mensualidades, pagos pendientes, pagos realizados, cargos adicionales y estado de cuenta.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="finance-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Control administrativo</p>
+          <h2>Cobranza y trazabilidad</h2>
+        </div>
+        <label class="branch-filter">
+          <span>Vista por sede</span>
+          <select
+            name="financeBranchFilter"
+            [ngModel]="selectedBranchFilter()"
+            (ngModelChange)="changeBranchFilter($event)"
+            [disabled]="branchOptions().length === 0"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of filteredSummaries(); track summary.title) {
+          <article class="summary-card" [class.teal]="summary.tone === 'teal'" [class.gold]="summary.tone === 'gold'" [class.coral]="summary.tone === 'coral'">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <p>{{ summary.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+            {{ tab }}
+          </button>
+        }
+      </div>
+
+      @if (selectedTab() === 'Cobranza') {
+        <section class="finance-layout full-width-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Estado de cobranza</span>
+                <h3>Seguimiento de pagos por residente</h3>
+              </div>
+              <div class="cobranza-head-actions">
+                @if (selectedBranchFilter() !== allBranchesValue && availableMonths().length) {
+                  <label class="month-filter">
+                    <span>Hasta el mes</span>
+                    <select
+                      [ngModel]="selectedMonthEntry()?.id"
+                      (ngModelChange)="selectedCalendarMonthId.set($event)"
+                      name="cobranzaMonth"
+                    >
+                      @for (m of availableMonths(); track m.id) {
+                        <option [ngValue]="m.id">{{ m.month }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                @if (selectedBranchFilter() === allBranchesValue) {
+                  <span class="card-chip">Selecciona una sede</span>
+                } @else {
+                  <span class="card-chip chip-coral">{{ pendingCount() }} con adeudo</span>
+                }
+              </div>
+            </div>
+
+            @if (selectedBranchFilter() === allBranchesValue) {
+              <p class="billing-hint">Selecciona una sede para ver el estado de cobranza.</p>
+            } @else {
+
+              <div class="billing-table-head">
+                <span>Residente</span>
+                <span>Tipo</span>
+                <span>Ingreso</span>
+                <span>Mensualidad</span>
+                <span>Estado</span>
+                <span>Saldo pendiente</span>
+                <span>Meses</span>
+                <span></span>
+              </div>
+
+              @for (row of billingTable(); track row.residentId) {
+                <div class="billing-row">
+                  <div class="billing-cell">
+                    <strong>{{ row.residentName }}</strong>
+                  </div>
+                  <div class="billing-cell">
+                    <span>{{ row.roomType || '—' }}</span>
+                  </div>
+                  <div class="billing-cell">
+                    <span>{{ row.admissionDate ? (row.admissionDate | date:'dd/MM/yyyy') : '—' }}</span>
+                  </div>
+                  <div class="billing-cell">
+                    <span>{{ row.monthlyFeeFormatted }}</span>
+                  </div>
+                  <div class="billing-cell">
+                    <span
+                      class="billing-status"
+                      [class.status-green]="row.status === 'green'"
+                      [class.status-yellow]="row.status === 'yellow'"
+                      [class.status-red]="row.status === 'red'"
+                    >
+                      {{
+                        row.status === 'green' ? 'Al corriente'
+                        : row.status === 'yellow' ? 'Pago parcial'
+                        : row.missingCount + ' mes' + (row.missingCount > 1 ? 'es' : '') + ' pendiente' + (row.missingCount > 1 ? 's' : '')
+                      }}
+                    </span>
+                  </div>
+                  <div class="billing-cell">
+                    @if (row.totalRemaining > 0) {
+                      <strong class="overdue-text">{{ row.totalRemainingFormatted }}</strong>
+                    } @else {
+                      <span class="billing-ok">—</span>
+                    }
+                  </div>
+                  <div class="billing-cell billing-missing-months">
+                    @if (row.missingLabels.length) {
+                      @for (label of row.missingLabels; track label) {
+                        <span class="month-chip">{{ label }}</span>
+                      }
+                    } @else {
+                      <span class="billing-ok">—</span>
+                    }
+                  </div>
+                  <div class="billing-cell billing-action">
+                    <button class="btn-titular" type="button" (click)="openTutorModal(row.residentId, row.residentName, row.status !== 'green')">
+                      Ver titular
+                    </button>
+                  </div>
+                </div>
+              } @empty {
+                <div class="billing-row billing-empty">
+                  <span>No hay residentes activos en esta sede.</span>
+                </div>
+              }
+            }
+          </article>
+        </section>
+      } @else if (selectedTab() === 'Costos') {
+        <section class="history-layout full-width-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Costos</span>
+                <h3>Costos por sede</h3>
+              </div>
+            </div>
+
+            <div class="costs-form-list">
+              @for (branch of filteredBranchCosts(); track branch.id) {
+                <article class="costs-form-card">
+                  <div class="card-head compact-head">
+                    <div>
+                      <span class="card-label">Sede</span>
+                      <h3>{{ branch.name }}</h3>
+                    </div>
+                  </div>
+
+                  <div class="costs-form-grid">
+                    <label class="cost-field">
+                      <span>Habitacion compartida</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.sharedRoom"
+                          (ngModelChange)="updateBranchCost(branch.id, 'sharedRoom', $event)"
+                        />
+                      </div>
+                    </label>
+
+                    <label class="cost-field">
+                      <span>Habitacion individual</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.individualRoom"
+                          (ngModelChange)="updateBranchCost(branch.id, 'individualRoom', $event)"
+                        />
+                      </div>
+                    </label>
+
+                    <label class="cost-field">
+                      <span>Costo por dia diario</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.dailyDay"
+                          (ngModelChange)="updateBranchCost(branch.id, 'dailyDay', $event)"
+                        />
+                      </div>
+                    </label>
+
+                    <label class="cost-field">
+                      <span>Costo por noche diario</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.dailyNight"
+                          (ngModelChange)="updateBranchCost(branch.id, 'dailyNight', $event)"
+                        />
+                      </div>
+                    </label>
+
+                    <label class="cost-field">
+                      <span>Costo por hora</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.hourly"
+                          (ngModelChange)="updateBranchCost(branch.id, 'hourly', $event)"
+                        />
+                      </div>
+                    </label>
+
+                    <label class="cost-field">
+                      <span>Costo de penalizacion</span>
+                      <div class="cost-value-field">
+                        <span>$</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="branch.costs.penalty"
+                          (ngModelChange)="updateBranchCost(branch.id, 'penalty', $event)"
+                        />
+                      </div>
+                    </label>
+                  </div>
+
+                  <div class="costs-form-actions">
+                    <button class="table-tool-button" type="button" (click)="saveBranchCosts(branch)" [disabled]="savingBranchCostId() === branch.id">
+                      {{ savingBranchCostId() === branch.id ? 'Guardando...' : 'Guardar costos' }}
+                    </button>
+                  </div>
+                </article>
+              } @empty {
+                <div class="history-row empty-row">
+                  <div>
+                    <span class="mini-label">Sin costos</span>
+                    <strong>No hay costos capturados para esta sede.</strong>
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+        </section>
+      } @else if (selectedTab() === 'Calendario de Pagos') {
+        <section class="history-layout full-width-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Calendario de Pagos</span>
+                <h3>Fechas de corte y extension por mes</h3>
+              </div>
+            </div>
+
+            <div class="calendar-payment-list">
+              @for (branch of filteredPaymentCalendar(); track branch.branchId) {
+                <article class="costs-form-card">
+                  <div class="card-head compact-head">
+                    <div>
+                      <span class="card-label">Sede</span>
+                      <h3>{{ branch.branchName }}</h3>
+                    </div>
+                  </div>
+
+                  <div class="payment-calendar-table">
+                    <div class="payment-calendar-head">
+                      <span>Mes</span>
+                      <span>Fecha de corte</span>
+                      <span>Fecha de extension</span>
+                      <span>Penalizacion</span>
+                    </div>
+
+                    @for (entry of branch.entries; track entry.id) {
+                      <div class="payment-calendar-row">
+                        <strong>{{ entry.month }}</strong>
+                        <input
+                          type="date"
+                          [ngModel]="entry.cutoffDate"
+                          (ngModelChange)="updatePaymentCalendarEntry(branch.branchId, entry.id, 'cutoffDate', $event)"
+                        />
+                        <input
+                          type="date"
+                          [ngModel]="entry.extensionDate"
+                          (ngModelChange)="updatePaymentCalendarEntry(branch.branchId, entry.id, 'extensionDate', $event)"
+                        />
+                        <small>{{ getPenaltyLabel(branch.branchId) }}</small>
+                      </div>
+                    }
+                  </div>
+
+                  <div class="costs-form-actions">
+                    <button
+                      class="table-tool-button"
+                      type="button"
+                      (click)="savePaymentCalendar(branch)"
+                      [disabled]="savingPaymentCalendarBranchId() === branch.branchId"
+                    >
+                      {{ savingPaymentCalendarBranchId() === branch.branchId ? 'Guardando...' : 'Guardar calendario' }}
+                    </button>
+                  </div>
+                </article>
+              } @empty {
+                <div class="history-row empty-row">
+                  <div>
+                    <span class="mini-label">Sin calendario</span>
+                    <strong>No hay sedes disponibles para configurar calendario de pagos.</strong>
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+        </section>
+      } @else if (selectedTab() === 'Cargos adicionales') {
+        <section class="history-layout full-width-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Cargos adicionales</span>
+                <h3>Servicios extraordinarios</h3>
+              </div>
+              <button class="table-tool-button" type="button" (click)="openAdditionalChargeModal()">Agregar cargos adicionales</button>
+            </div>
+
+            <div class="fin-list">
+              @for (charge of filteredAdditionalCharges(); track charge.id) {
+                <div class="fin-row">
+                  <div class="fin-badge">
+                    <strong>{{ charge.amount }}</strong>
+                  </div>
+                  <div class="fin-body">
+                    <strong>{{ charge.concept }}</strong>
+                    <span>{{ charge.branchName }}</span>
+                  </div>
+                  <div class="fin-meta">
+                    <span>{{ charge.status }}</span>
+                    <button class="table-tool-button small-tool-button" type="button" (click)="openEditAdditionalChargeModal(charge)">
+                      Editar
+                    </button>
+                  </div>
+                </div>
+              } @empty {
+                <p class="fin-empty">No hay cargos adicionales en esta sede.</p>
+              }
+            </div>
+          </article>
+        </section>
+      } @else {
+        <section class="history-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Pagos realizados</span>
+                <h3>Historial financiero</h3>
+              </div>
+            </div>
+
+            <div class="history-list">
+              @for (payment of filteredPaymentHistory(); track payment.date + payment.family + payment.concept) {
+                <div class="history-row">
+                  <div>
+                    <span class="mini-label">Sede</span>
+                    <strong>{{ payment.branchName }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Fecha</span>
+                    <strong>{{ payment.date }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Familia</span>
+                    <strong>{{ payment.family }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Concepto</span>
+                    <strong>{{ payment.concept }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Monto</span>
+                    <strong>{{ payment.amount }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Metodo</span>
+                    <strong>{{ payment.method }}</strong>
+                  </div>
+                </div>
+              } @empty {
+                <div class="history-row empty-row">
+                  <div>
+                    <span class="mini-label">Sin datos</span>
+                    <strong>No hay pagos registrados en esta sede.</strong>
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Resumen</span>
+                <h3>Estado financiero</h3>
+              </div>
+            </div>
+
+            <div class="stack-list">
+              <div class="stack-item">
+                <strong>Cuentas al corriente</strong>
+                <p>31 familias con saldo en cero</p>
+              </div>
+              <div class="stack-item">
+                <strong>Pagos parciales</strong>
+                <p>6 cuentas con convenio activo</p>
+              </div>
+              <div class="stack-item">
+                <strong>Cartera vencida</strong>
+                <p>9 cuentas requieren seguimiento de cobranza</p>
+              </div>
+            </div>
+          </article>
+        </section>
+      }
+    </section>
+  </section>
+</main>
+
+@if (additionalChargeModalOpen()) {
+  <div class="finance-modal-backdrop" (click)="closeAdditionalChargeModal()">
+    <section class="finance-modal" (click)="$event.stopPropagation()">
+      <div class="card-head">
+        <div>
+          <span class="card-label">{{ editingAdditionalChargeId() ? 'Editar cargo' : 'Nuevo cargo' }}</span>
+          <h3>{{ editingAdditionalChargeId() ? 'Actualizar cargo adicional' : 'Agregar cargo adicional' }}</h3>
+        </div>
+        <button class="table-tool-button" type="button" (click)="closeAdditionalChargeModal()">Cerrar</button>
+      </div>
+
+      <div class="costs-form-grid finance-form-grid">
+        <label class="cost-field">
+          <span>Sede</span>
+          <select [(ngModel)]="additionalChargeDraft.branchId" name="additionalChargeBranch">
+            <option value="">Selecciona sede</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="cost-field">
+          <span>Estatus</span>
+          <select [(ngModel)]="additionalChargeDraft.status" name="additionalChargeStatus">
+            @for (status of additionalChargeStatusOptions; track status) {
+              <option [ngValue]="status">{{ status }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="cost-field">
+          <span>Concepto</span>
+          <input [(ngModel)]="additionalChargeDraft.concept" name="additionalChargeConcept" type="text" placeholder="Ej. terapia, traslado, medicacion" />
+        </label>
+
+        <label class="cost-field">
+          <span>Monto</span>
+          <div class="cost-value-field">
+            <span>$</span>
+            <input [(ngModel)]="additionalChargeDraft.amount" name="additionalChargeAmount" type="number" min="0" step="0.01" placeholder="0.00" />
+          </div>
+        </label>
+      </div>
+
+      <div class="costs-form-actions">
+        <button class="table-tool-button" type="button" (click)="saveAdditionalCharge()" [disabled]="savingAdditionalCharge()">
+          {{ savingAdditionalCharge() ? 'Guardando...' : editingAdditionalChargeId() ? 'Guardar cambios' : 'Guardar cargo adicional' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (tutorModal().open) {
+  <div class="finance-modal-backdrop" (click)="closeTutorModal()">
+    <div class="finance-modal tutor-modal" (click)="$event.stopPropagation()">
+      <div class="tutor-modal-header">
+        <div>
+          <span class="card-label">Titular del residente</span>
+          <h3>{{ tutorModal().residentName }}</h3>
+        </div>
+        <button class="modal-close-btn" type="button" (click)="closeTutorModal()">✕</button>
+      </div>
+
+      @if (tutorModal().loading) {
+        <p class="tutor-loading">Cargando datos del titular...</p>
+      } @else if (!tutorModal().tutor) {
+        <p class="tutor-loading">No se encontro informacion del titular para este residente.</p>
+      } @else {
+        <div class="tutor-sections">
+          <section class="tutor-section">
+            <div class="tutor-section-head">
+              <p class="tutor-section-label">Tutor responsable</p>
+              @if (tutorModal().hasPending) {
+                <button class="btn-notify" type="button">Notificar vencimiento</button>
+              }
+            </div>
+            <div class="tutor-grid">
+              <div>
+                <span class="mini-label">Nombre</span>
+                <strong>{{ tutorModal().tutor!.tutor.name || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Relacion</span>
+                <strong>{{ tutorModal().tutor!.tutor.relation || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Telefono</span>
+                <strong>{{ tutorModal().tutor!.tutor.phone || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Correo</span>
+                <strong>{{ tutorModal().tutor!.tutor.email || '—' }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="tutor-section">
+            <div class="tutor-section-head">
+              <p class="tutor-section-label">Contacto de emergencia</p>
+              @if (tutorModal().hasPending) {
+                <button class="btn-notify" type="button">Notificar vencimiento</button>
+              }
+            </div>
+            <div class="tutor-grid">
+              <div>
+                <span class="mini-label">Nombre</span>
+                <strong>{{ tutorModal().tutor!.emergencyContact.name || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Relacion</span>
+                <strong>{{ tutorModal().tutor!.emergencyContact.relation || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Telefono</span>
+                <strong>{{ tutorModal().tutor!.emergencyContact.phone || '—' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Correo</span>
+                <strong>{{ tutorModal().tutor!.emergencyContact.email || '—' }}</strong>
+              </div>
+            </div>
+          </section>
+        </div>
+      }
+    </div>
+  </div>
+}

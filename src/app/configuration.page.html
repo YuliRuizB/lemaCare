@@ -1,0 +1,128 @@
+<main class="configuration-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Configuracion'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="configuration-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo administrativo</p>
+        <h1>Configuracion</h1>
+        <p class="topbar-text">
+          Administra areas y tipos de puesto desde la misma pantalla para ver claramente que existe en cada catalogo y donde se esta usando.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="configuration-panel">
+    
+      <form class="configuration-form" #positionForm="ngForm" (ngSubmit)="saveJobPositions()">
+        <section class="form-section">
+          <div class="form-section-head">
+            <div>
+              <span class="card-label">Alta de catalogo</span>
+              <h3>Areas y catalogos</h3>
+            </div>
+            <button class="ghost-button" type="button" (click)="openAreaForm()">Agregar area</button>
+          </div>
+
+          @if (showingAreaForm()) {
+            <div class="form-grid area-form-grid">
+              <label class="field">
+                <span>Nombre del area</span>
+                <input name="areaName" type="text" placeholder="Ej. Enfermeria, Cocina, Administracion" [(ngModel)]="areaDraft.name" />
+              </label>
+
+              <div class="position-actions">
+                <button class="ghost-button" type="button" (click)="resetAreaDraft()">Cancelar</button>
+                <button class="save-button" type="button" (click)="saveArea()" [disabled]="savingArea()">
+                  {{ savingArea() ? 'Guardando area...' : areaDraft.id ? 'Actualizar area' : 'Guardar area' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="area-overview-grid">
+            @for (entry of groupedCatalog(); track entry.area.id) {
+              <article class="area-overview-card">
+                <div class="area-card-header">
+                  <h3>{{ entry.area.name }}</h3>
+                  <span class="status-pill">{{ entry.positions.length }}</span>
+                </div>
+
+                <div class="area-card-divider" aria-hidden="true"></div>
+
+                <div class="area-catalog-row">
+                  <label class="field field-inline field-inline-compact">
+                    <input
+                      [name]="'jobPositionName' + entry.area.id"
+                      type="text"
+                      placeholder="Nombre"
+                      [ngModel]="jobPositionNameForArea(entry.area.id)"
+                      (ngModelChange)="updateJobPositionNameForArea(entry.area.id, $event)"
+                    />
+                  </label>
+
+                  <button class="save-button save-button-compact" type="button" (click)="saveJobPositionForArea(entry.area.id)" [disabled]="saving()">
+                    {{ saving() && jobPositionDraft.areaId === entry.area.id ? '...' : '(+)' }}
+                  </button>
+                </div>
+
+                @if (entry.positions.length > 0) {
+                  <div class="tag-list">
+                    @for (position of entry.positions; track position.id) {
+                      <button class="catalog-chip" type="button" (click)="editJobPosition(position)">
+                        <span>{{ position.name }}</span>
+                        <span class="catalog-chip-remove" (click)="deleteJobPosition(position); $event.stopPropagation()">×</span>
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <p class="empty-copy">Sin puestos vinculados todavia.</p>
+                }
+
+                <div class="inline-actions">
+                  <button class="inline-action-button" type="button" (click)="editArea(entry.area)">Editar</button>
+                  <span class="inline-action-separator" aria-hidden="true">|</span>
+                  <button class="inline-action-button inline-action-button-danger" type="button" (click)="deleteArea(entry.area)">Eliminar</button>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      </form>
+    </section>
+  </section>
+</main>

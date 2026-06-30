@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.app-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(430px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border: 1px solid rgba(90, 171, 176, 0.18);
+  border-radius: 20px;
+  background: rgba(230, 247, 245, 0.97);
+  box-shadow: 0 18px 34px rgba(10, 57, 82, 0.16);
+  color: var(--teal-deep);
+  line-height: 1.55;
+}
+
+.app-toast div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-toast strong {
+  font-size: 0.95rem;
+}
+
+.app-toast span {
+  color: inherit;
+}
+
+.app-toast.success {
+  border-color: rgba(49, 124, 94, 0.16);
+  background: rgba(231, 248, 238, 0.98);
+  color: #25694d;
+}
+
+.app-toast.error {
+  border-color: rgba(179, 64, 32, 0.16);
+  background: rgba(252, 236, 231, 0.98);
+  color: #8c3d27;
+}
+
+.app-toast.warning {
+  border-color: rgba(198, 164, 92, 0.2);
+  background: rgba(255, 247, 226, 0.98);
+  color: #8a6930;
+}
+
+.app-toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .app-toast {
+    top: 16px;
+    right: 16px;
+  }
+}

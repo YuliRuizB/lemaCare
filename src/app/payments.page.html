@@ -1,0 +1,440 @@
+<main class="payments-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Pagos'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="payments-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo financiero</p>
+        <h1>Pagos</h1>
+        <p class="topbar-text">
+          Aplicacion operativa de pagos en sistema, con control por sede y seguimiento de cobros pendientes.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="payments-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Aplicacion de pagos</p>
+          <h2>Control de cobros</h2>
+        </div>
+
+        <label class="branch-filter">
+          <span>Vista por sede</span>
+          <select
+            name="paymentsBranchFilter"
+            [ngModel]="selectedBranchId()"
+            (ngModelChange)="changeBranch($event)"
+            [disabled]="branchOptions().length === 0"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <section class="months-card">
+        <div class="months-head">
+          <div>
+            <span class="card-label">Mes de cobro</span>
+            <h3>Calendario de pagos por sede</h3>
+          </div>
+          @if (selectedCalendarMonth(); as month) {
+            <div class="month-cutoff-card">
+              <span class="card-label">Corte</span>
+              <strong>{{ month.cutoffDate || 'Pendiente' }}</strong>
+              @if (month.extensionDate) {
+                <span class="extension-date">Prorroga: {{ month.extensionDate }}</span>
+              }
+            </div>
+          }
+        </div>
+
+        @if (selectedBranchId() === allBranchesValue) {
+          <div class="months-empty">
+            <strong>Selecciona una sede</strong>
+            <p>Para ver los meses de cobro, elige una sede especifica.</p>
+          </div>
+        } @else {
+          @if (filteredPaymentCalendarMonths().length > 0) {
+            <div class="month-chips">
+              @for (month of filteredPaymentCalendarMonths(); track month.id) {
+                <button
+                  class="month-chip"
+                  type="button"
+                  [class.active]="selectedCalendarMonth()?.id === month.id"
+                  (click)="changeCalendarMonth(month.id)"
+                >
+                  {{ month.month }}
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="months-empty">
+              <strong>Sin calendario guardado</strong>
+              <p>No hay meses configurados para esta sede.</p>
+            </div>
+          }
+        }
+      </section>
+
+      <div class="summary-grid">
+        @for (summary of summaries(); track summary.title) {
+          <article class="summary-card">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <small>{{ summary.detail }}</small>
+          </article>
+        }
+      </div>
+
+      <section class="queue-card">
+        <div class="queue-head">
+          <div>
+            <span class="card-label">Cola operativa</span>
+            <h3>Pagos por aplicar en sistema</h3>
+          </div>
+          @if (selectedQueueTab() === 'por_aplicar') {
+            <button class="primary-button" type="button" (click)="openApplyPaymentModal()" [disabled]="selectableResidents().length === 0">
+              Aplicar pago
+            </button>
+          }
+        </div>
+
+        <div class="payments-tabs">
+          <button
+            class="payments-tab"
+            type="button"
+            [class.active]="selectedQueueTab() === 'por_aplicar'"
+            (click)="changeQueueTab('por_aplicar')"
+          >
+            Pagos por aplicar
+          </button>
+          <button
+            class="payments-tab"
+            type="button"
+            [class.active]="selectedQueueTab() === 'aplicados'"
+            (click)="changeQueueTab('aplicados')"
+          >
+            Pagos aplicados
+          </button>
+          <button
+            class="payments-tab"
+            type="button"
+            [class.active]="selectedQueueTab() === 'cargos_adicionales'"
+            (click)="changeQueueTab('cargos_adicionales')"
+          >
+            Cargos adicionales
+          </button>
+        </div>
+
+        <div class="list-search-bar">
+          <input
+            type="search"
+            placeholder="Buscar por residente o concepto..."
+            [ngModel]="listSearch()"
+            (ngModelChange)="changeListSearch($event)"
+          />
+        </div>
+
+        @if (selectedQueueTab() === 'por_aplicar') {
+          <div class="pay-list">
+            @for (item of pagedQueue(); track item.id) {
+              <button class="pay-row pay-row-button" type="button" (click)="openApplyPaymentModalForResident(item.residentId)">
+                <div class="pay-badge" [class.pay-badge--partial]="item.hasPriorPayment">{{ item.amount }}</div>
+                <div class="pay-body">
+                  <strong>{{ item.resident }}</strong>
+                  <span>{{ item.concept }}</span>
+                  <small>Ingreso: {{ item.admissionDate }}</small>
+                </div>
+                <div class="pay-meta">
+                  <span class="status-chip">{{ item.status }}</span>
+                  <small>Vence: {{ item.dueDate }}</small>
+                  @if (item.hasPriorPayment) {
+                    <small class="amount-note">Saldo restante</small>
+                  } @else if (item.isProportional) {
+                    <small class="amount-note">Proporcional</small>
+                  }
+                </div>
+              </button>
+            } @empty {
+              <div class="pay-empty">
+                <strong>Sin pagos pendientes</strong>
+                <p>No hay movimientos por aplicar en la sede seleccionada.</p>
+              </div>
+            }
+          </div>
+        } @else if (selectedQueueTab() === 'aplicados') {
+          <div class="pay-list">
+            @for (payment of pagedApplied(); track payment.id) {
+              <div class="pay-row">
+                <div class="pay-badge pay-badge--applied">{{ formatCurrency(payment.totalAmount) }}</div>
+                <div class="pay-body">
+                  <strong>{{ payment.residentName }}</strong>
+                  <span>{{ payment.concept }}</span>
+                  <small>{{ payment.calendarMonthLabel }}</small>
+                </div>
+                <div class="pay-meta">
+                  <span class="status-chip pay-method">{{ payment.paymentMethod }}</span>
+                  <small>{{ payment.paymentDate || 'Pendiente' }}</small>
+                </div>
+              </div>
+            } @empty {
+              <div class="pay-empty">
+                <strong>Sin pagos aplicados</strong>
+                <p>No hay pagos registrados para la sede o mes seleccionado.</p>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="pay-list">
+            @for (item of pagedCharges(); track item.paymentId + item.concept) {
+              <div class="pay-row">
+                <div class="pay-badge pay-badge--charge">{{ formatCurrency(item.amount) }}</div>
+                <div class="pay-body">
+                  <strong>{{ item.residentName }}</strong>
+                  <span>{{ item.concept }}</span>
+                  <small>{{ item.calendarMonthLabel }}</small>
+                </div>
+                <div class="pay-meta">
+                  <small>{{ item.paymentDate || '—' }}</small>
+                </div>
+                <button class="row-apply-btn" type="button" (click)="openApplyPaymentModalForResident(item.residentId)">
+                  Aplicar pago
+                </button>
+              </div>
+            } @empty {
+              <div class="pay-empty">
+                <strong>Sin cargos adicionales</strong>
+                <p>No hay cargos extra registrados para la sede o mes seleccionado.</p>
+              </div>
+            }
+          </div>
+        }
+
+        @if (totalPages() > 1) {
+          <div class="pagination-bar">
+            <button
+              class="page-btn"
+              type="button"
+              [disabled]="listPage() === 1"
+              (click)="changePage(listPage() - 1)"
+            >&#8592;</button>
+            @for (page of pageNumbers; track page) {
+              <button
+                class="page-btn"
+                type="button"
+                [class.active]="listPage() === page"
+                (click)="changePage(page)"
+              >{{ page }}</button>
+            }
+            <button
+              class="page-btn"
+              type="button"
+              [disabled]="listPage() === totalPages()"
+              (click)="changePage(listPage() + 1)"
+            >&#8594;</button>
+          </div>
+        }
+      </section>
+    </section>
+  </section>
+</main>
+
+@if (showPaymentModal()) {
+  <div class="modal-backdrop" (click)="closeApplyPaymentModal()">
+    <section class="payment-modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <span class="card-label">Registro de pago</span>
+          <h3>Aplicar pago</h3>
+        </div>
+        <button class="modal-close" type="button" (click)="closeApplyPaymentModal()">Cerrar</button>
+      </div>
+
+      <div class="modal-grid">
+        <label class="branch-filter modal-field">
+          <span>Residente</span>
+          <select name="paymentResident" [(ngModel)]="paymentDraft.queueItemId">
+            @for (resident of selectableResidents(); track resident.id) {
+              <option [ngValue]="resident.id">{{ resident.resident }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="branch-filter modal-field">
+          <span>Forma de pago</span>
+          <select name="paymentMethod" [(ngModel)]="paymentDraft.paymentMethod">
+            <option value="efectivo">Efectivo</option>
+            <option value="transferencia">Transferencia</option>
+            <option value="tarjeta">Tarjeta</option>
+          </select>
+        </label>
+
+        <label class="branch-filter modal-field">
+          <span>Fecha de pago</span>
+          <input name="paymentDate" type="date" [(ngModel)]="paymentDraft.paymentDate" />
+        </label>
+      </div>
+
+      <section class="concepts-card">
+        <div class="concepts-head">
+          <div>
+            <span class="card-label">Conceptos de pago</span>
+            <h3>Mensualidad y cargos adicionales</h3>
+          </div>
+          <button class="secondary-button" type="button" (click)="addPaymentConcept()">Agregar concepto</button>
+        </div>
+
+        <div class="concepts-list">
+          @for (concept of paymentDraft.concepts; track concept.id; let index = $index) {
+            <div class="concept-row">
+              <label class="branch-filter modal-field">
+                <span>Tipo de pago</span>
+                <select
+                  [name]="'paymentConceptType' + index"
+                  [ngModel]="concept.type"
+                  (ngModelChange)="updatePaymentConceptType(concept.id, $event)"
+                >
+                  <option value="mensualidad">Mensualidad</option>
+                  <option value="cargo_adicional">Cargos adicionales</option>
+                  <option value="parcialidad">Parcialidad</option>
+                </select>
+              </label>
+
+              @if (concept.type === 'cargo_adicional') {
+                <label class="branch-filter modal-field">
+                  <span>Cargo adicional</span>
+                  <select
+                    [name]="'paymentConceptAdditional' + index"
+                    [ngModel]="concept.additionalCostId"
+                    (ngModelChange)="updatePaymentConceptAdditionalCost(concept.id, $event)"
+                  >
+                    <option value="">Selecciona cargo</option>
+                    @for (cost of filteredAdditionalCosts(); track cost.id) {
+                      <option [ngValue]="cost.id">{{ cost.concept }}</option>
+                    }
+                  </select>
+                </label>
+              } @else if (concept.type === 'parcialidad') {
+                <label class="branch-filter modal-field">
+                  <span>Monto parcial</span>
+                  <input
+                    [name]="'paymentPartialAmount' + index"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    placeholder="0.00"
+                    [ngModel]="concept.partialAmount"
+                    (ngModelChange)="updatePaymentConceptPartialAmount(concept.id, $event)"
+                  />
+                </label>
+              } @else {
+                <div class="concept-detail">
+                  <span class="card-label">Concepto</span>
+                  <strong>{{ getPaymentConceptLabel(concept) }}</strong>
+                </div>
+              }
+
+              <div class="concept-detail amount">
+                <span class="card-label">Monto</span>
+                <strong>{{ getPaymentConceptDisplayAmount(concept) }}</strong>
+              </div>
+
+              <button
+                class="secondary-button concept-remove"
+                type="button"
+                (click)="removePaymentConcept(concept.id)"
+                [disabled]="paymentDraft.concepts.length === 1"
+              >
+                Quitar
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      @if (getSelectedQueueItem(); as queueItem) {
+        <div class="payment-preview">
+          <div class="preview-row">
+            <span>Residente</span>
+            <strong>{{ queueItem.resident }}</strong>
+          </div>
+          <div class="preview-row">
+            <span>Concepto</span>
+            <strong>{{ getPaymentConceptSummary() }}</strong>
+          </div>
+          <div class="preview-concepts-list">
+            @for (item of getPaymentConceptPreviewItems(); track item.label + item.amount) {
+              <div class="preview-concept-item">
+                <span>{{ item.label }}</span>
+                <strong>{{ formatCurrency(item.amount) }}</strong>
+              </div>
+            }
+          </div>
+          <div class="preview-row">
+            <span>Monto base</span>
+            <strong>{{ formatCurrency(getPaymentPreview()?.baseAmount || 0) }}</strong>
+          </div>
+          <div class="preview-row">
+            <span>Penalizacion</span>
+            <strong>{{ formatCurrency(getPaymentPreview()?.penalty || 0) }}</strong>
+          </div>
+          <div class="preview-row total">
+            <span>Total a registrar</span>
+            <strong>{{ formatCurrency(getPaymentPreview()?.total || 0) }}</strong>
+          </div>
+
+          @if (queueItem.isProportional) {
+            <p class="preview-note">Este pago es proporcional, por lo tanto no aplica penalizacion.</p>
+          } @else if ((getPaymentPreview()?.penalty || 0) > 0) {
+            <p class="preview-note">La fecha de pago rebasa la fecha de extension y aplica penalizacion.</p>
+          }
+        </div>
+      }
+
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" (click)="closeApplyPaymentModal()">Cancelar</button>
+        <button class="primary-button" type="button" (click)="applyPayment()" [disabled]="savingPayment()">
+          {{ savingPayment() ? 'Guardando...' : 'Aplicar pago' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

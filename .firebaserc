@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "lemacare"
+  },
+  "targets": {
+    "lemacare": {
+      "hosting": {
+        "lemacare": [
+          "lemacare"
+        ]
+      }
+    }
+  }
+}

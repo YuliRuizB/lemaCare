@@ -1,0 +1,198 @@
+<main class="reports-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Reportes'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="reports-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo ejecutivo</p>
+        <h1>Reportes</h1>
+        <p class="topbar-text">
+          {{ topNarrative() }}
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="reports-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Valor institucional</p>
+          <h2>Resultados y seguimiento</h2>
+        </div>
+       
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of summaries; track summary.title) {
+          <article class="summary-card" [class.teal]="summary.tone === 'teal'" [class.gold]="summary.tone === 'gold'" [class.coral]="summary.tone === 'coral'">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <p>{{ summary.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+            {{ tab }}
+          </button>
+        }
+      </div>
+
+      @if (selectedTab() === 'Reportes') {
+        <section class="report-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Desempeño por cuidador</span>
+                <h3>Equipo con mejor ejecucion</h3>
+              </div>
+            </div>
+
+            <div class="caregiver-grid">
+              @for (item of caregiverMetrics; track item.name) {
+                <article class="caregiver-card" [class.up]="item.trend === 'up'" [class.steady]="item.trend === 'steady'" [class.watch]="item.trend === 'watch'">
+                  <div class="card-head">
+                    <div>
+                      <span class="mini-label">{{ item.role }}</span>
+                      <h4>{{ item.name }}</h4>
+                    </div>
+                    <strong class="score-pill">{{ item.score }}</strong>
+                  </div>
+                  <p class="support-copy">{{ item.note }}</p>
+                </article>
+              }
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Incidencias</span>
+                <h3>Cierre del dia</h3>
+              </div>
+            </div>
+
+            <div class="stack-list">
+              <div class="stack-item">
+                <strong>Clinicas</strong>
+                <span> 4 con seguimiento cerrado</span>
+              </div>
+              <div class="stack-item">
+                <strong>Operativas</strong>
+                <span> 5 resueltas durante el turno</span>
+              </div>
+              <div class="stack-item">
+                <strong>Mantenimiento</strong>
+                <span> 2 pendientes por validacion</span>
+              </div>
+            </div>
+          </article>
+        </section>
+      } @else {
+        <section class="indicator-layout">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Metricas por sucursal</span>
+                <h3>Comparativo institucional</h3>
+              </div>
+            </div>
+
+            <div class="branch-table">
+              @for (branch of branchMetrics; track branch.branch) {
+                <div class="branch-row">
+                  <div>
+                    <span class="mini-label">Sucursal</span>
+                    <strong>{{ branch.branch }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Ocupacion</span>
+                    <strong>{{ branch.occupancy }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Medicacion</span>
+                    <strong>{{ branch.medication }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Rutinas</span>
+                    <strong>{{ branch.routines }}</strong>
+                  </div>
+                  <div>
+                    <span class="mini-label">Incidencias</span>
+                    <strong>{{ branch.incidents }}</strong>
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Indicadores</span>
+                <h3>Meta vs resultado</h3>
+              </div>
+            </div>
+
+            <div class="indicator-list">
+              @for (item of indicators; track item.title) {
+                <div class="indicator-item">
+                  <div class="indicator-head">
+                    <strong>{{ item.title }}</strong>
+                    <span>{{ item.value }}</span>
+                  </div>
+                  <p class="support-copy">{{ item.detail }}</p>
+                  <div class="progress-track" aria-hidden="true">
+                    <span class="progress-fill" [style.width.%]="item.progress"></span>
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+        </section>
+      }
+    </section>
+  </section>
+</main>

@@ -1,0 +1,503 @@
+<main class="staff-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Personal'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="staff-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo organizacional</p>
+        <h1>Personal</h1>
+        <p class="topbar-text">
+          Control del equipo operativo con cuidadores, enfermeria, roles, asignacion por residente y desempeno.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="staff-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Operacion del equipo</p>
+          <h2>Gestion de personal y cobertura</h2>
+        </div>
+
+        <label class="branch-filter">
+          <span>Vista por sede</span>
+          <select
+            name="personalBranchFilter"
+            [ngModel]="selectedBranchFilter()"
+            (ngModelChange)="changeBranchFilter($event)"
+            [disabled]="branchOptions().length === 0"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of summaries(); track summary.title) {
+          <article class="summary-card" [class.teal]="summary.tone === 'teal'" [class.gold]="summary.tone === 'gold'" [class.coral]="summary.tone === 'coral'">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <p>{{ summary.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+            {{ tab }}
+          </button>
+        }
+      </div>
+
+      @if (selectedTab() === 'Activos') {
+        <section class="content-grid">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Equipo activo</span>
+                <h3>Personal Activo</h3>
+                <p class="staff-note">
+                  Mostrando informacion de {{ getSelectedBranchFilterName() }}, {{ getSelectedAreaFilterName() }} y {{ getSelectedShiftFilterName() }}.
+                </p>
+              </div>
+            </div>
+
+            <div class="inline-filters">
+              <label class="branch-filter compact-filter">
+                <span>Filtrar por area</span>
+                <select
+                  name="personalAreaFilter"
+                  [ngModel]="selectedAreaFilter()"
+                  (ngModelChange)="changeAreaFilter($event)"
+                  [disabled]="availableAreaFilters().length === 0"
+                >
+                  <option [ngValue]="allAreasValue">Todas las areas</option>
+                  @for (area of availableAreaFilters(); track area.id) {
+                    <option [ngValue]="area.id">{{ area.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="branch-filter compact-filter">
+                <span>Filtrar por turno</span>
+                <select
+                  name="personalShiftFilter"
+                  [ngModel]="selectedShiftFilter()"
+                  (ngModelChange)="changeShiftFilter($event)"
+                  [disabled]="availableShiftFilters().length === 0"
+                >
+                  <option [ngValue]="allShiftsValue">Todos los turnos</option>
+                  @for (shift of availableShiftFilters(); track shift) {
+                    <option [ngValue]="shift">{{ shift }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+
+            <div class="staff-table-wrap">
+              <table class="staff-table">
+                <thead>
+                  <tr>
+                    <th>Activo</th>
+                    <th>Nombre</th>
+                    <th>Turno</th>
+                    <th>Puesto</th>
+                    <th>Area</th>
+                    <th>Sede asignada</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (member of paginatedActiveAssignments(); track member.id) {
+                    <tr>
+                      <td><span class="status-dot">{{ member.status }}</span></td>
+                      <td>{{ member.name }}</td>
+                      <td>{{ member.shift }}</td>
+                      <td>{{ member.role }}</td>
+                      <td>{{ member.area }}</td>
+                      <td>{{ member.branch }}</td>
+                      <td>
+                        <div class="row-menu" tabindex="0" aria-label="Acciones de personal">
+                          <span class="row-menu-trigger">...</span>
+                          <div class="row-menu-list">
+                            <button type="button" (click)="openAssignModal(member.id)">Asignar</button>
+                            <button type="button" (click)="editStaff(member.id)">Editar</button>
+                            <button type="button" class="danger" (click)="deactivateStaff(member.id)">Eliminar</button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td class="empty-table-cell" colspan="7">
+                        {{ loading() ? 'Cargando personal registrado...' : 'Aun no hay personal registrado en staff.' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (activeAssignments().length > 0) {
+              <div class="table-pagination">
+                <small>Pagina {{ currentPage() }} de {{ totalPages() }} · {{ activeAssignments().length }} registros</small>
+                <div class="pagination-actions">
+                  <button class="ghost-button pagination-button" type="button" [disabled]="currentPage() === 1" (click)="goToPreviousPage()">
+                    Anterior
+                  </button>
+                  <button class="ghost-button pagination-button" type="button" [disabled]="currentPage() === totalPages()" (click)="goToNextPage()">
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            }
+          </article>
+
+        </section>
+      } @else if (selectedTab() === 'Turnos') {
+        <section class="add-staff-grid">
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Alta de turno</span>
+                <h3>Crear turno</h3>
+              </div>
+            </div>
+
+            <form class="staff-form">
+              <label class="field">
+                <span>Nombre del turno</span>
+                <input name="shiftName" type="text" placeholder="Ej. Turno matutino" [(ngModel)]="shiftDraft.name" />
+              </label>
+              <label class="field">
+                <span>Hora inicial</span>
+                <input name="shiftStartTime" type="time" [(ngModel)]="shiftDraft.startTime" />
+              </label>
+              <label class="field">
+                <span>Hora final</span>
+                <input name="shiftEndTime" type="time" [(ngModel)]="shiftDraft.endTime" />
+              </label>
+              <label class="field">
+                <span>Sede</span>
+                <select name="shiftBranch" [(ngModel)]="shiftDraft.branchId" [disabled]="branchOptions().length === 0">
+                  <option value="">{{ loading() ? 'Cargando sedes...' : 'Selecciona sede' }}</option>
+                  @for (branch of branchOptions(); track branch.id) {
+                    <option [ngValue]="branch.id">{{ branch.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field wide">
+                <span>Responsable del horario</span>
+                <select name="shiftResponsible" [(ngModel)]="shiftDraft.responsibleId" [disabled]="staffRecords().length === 0">
+                  <option value="">{{ loading() ? 'Cargando personal...' : 'Selecciona responsable' }}</option>
+                  @for (staff of staffRecords(); track staff.id) {
+                    <option [ngValue]="staff.id">{{ staff.name }} · {{ staff.jobTypeName || 'Puesto pendiente' }}</option>
+                  }
+                </select>
+              </label>
+              <div class="staff-form-actions">
+                <button class="save-button" type="button" [disabled]="savingShift()" (click)="saveShift()">
+                  {{ savingShift() ? 'Guardando...' : 'Guardar turno' }}
+                </button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Vista previa</span>
+                <h3>{{ shiftDraft.name || 'Nuevo turno' }}</h3>
+              </div>
+            </div>
+
+            <div class="meta-stack">
+              <div>
+                <span class="mini-label">Horario</span>
+                <strong>{{ shiftDraft.startTime || '--:--' }} - {{ shiftDraft.endTime || '--:--' }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Sede</span>
+                <strong>{{ getSelectedShiftBranchName() }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Responsable</span>
+                <strong>{{ getSelectedShiftResponsibleName() }}</strong>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="shift-grid">
+          @for (shift of shifts(); track shift.id) {
+            <article class="panel-card shift-card">
+              <div class="card-head">
+                <div>
+                  <span class="card-label">{{ shift.branchName }}</span>
+                  <h3>{{ shift.name }}</h3>
+                </div>
+                <span class="status-pill">{{ shift.time }}</span>
+              </div>
+
+              <div class="meta-stack">
+                <div>
+                  <span class="mini-label">Horario</span>
+                  <h3>{{ shift.time }}</h3>
+                </div>
+                <div>
+                  <span class="mini-label">Responsable</span>
+                  <strong>{{ shift.lead }}</strong>
+                </div>
+              </div>
+            </article>
+          } @empty {
+            <article class="panel-card shift-card">
+              <div class="card-head">
+                <div>
+                  <span class="card-label">Sin turnos</span>
+                  <h3>Aun no hay horarios guardados</h3>
+                </div>
+              </div>
+              <p class="staff-note">Crea el primer turno para comenzar a organizar responsables por sede y horario.</p>
+            </article>
+          }
+        </section>
+      } @else if (selectedTab() === 'Evaluacion') {
+        <section class="evaluation-grid">
+          @for (item of evaluations; track item.name) {
+            <article class="panel-card evaluation-card" [class.up]="item.trend === 'up'" [class.steady]="item.trend === 'steady'" [class.watch]="item.trend === 'watch'">
+              <div class="card-head">
+                <div>
+                  <span class="card-label">Desempeño</span>
+                  <h3>{{ item.name }}</h3>
+                </div>
+                <strong class="score-pill">{{ item.score }}</strong>
+              </div>
+
+              <p class="staff-role">{{ item.role }}</p>
+              <p class="staff-note">{{ item.highlight }}</p>
+
+              <div class="meta-stack">
+                <div>
+                  <span class="mini-label">Cobertura</span>
+                  <strong>{{ item.residents }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Tendencia</span>
+                  <strong>{{ item.trend === 'up' ? 'En alza' : item.trend === 'steady' ? 'Estable' : 'En observacion' }}</strong>
+                </div>
+              </div>
+            </article>
+          }
+        </section>
+      } @else {
+        <section class="add-staff-grid">
+          <article class="panel-card span-two">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Alta de personal</span>
+                <h3>{{ editingStaffId() ? 'Editar Personal' : 'Agregar Personal' }}</h3>
+              </div>
+              @if (editingStaffId()) {
+                <button class="ghost-button" type="button" (click)="cancelStaffEdit()">Cancelar edicion</button>
+              }
+            </div>
+
+            <form class="staff-form">
+              <label class="field">
+                <span>Nombre completo</span>
+                <input name="staffName" type="text" placeholder="Ej. Laura Hernandez" [(ngModel)]="staffDraft.name" />
+              </label>
+
+              <label class="field">
+                <span>Telefono</span>
+                <input name="staffPhone" type="tel" placeholder="81 0000 0000" [(ngModel)]="staffDraft.phone" />
+              </label>
+
+              <label class="field">
+                <span>Correo</span>
+                <input name="staffEmail" type="email" placeholder="personal@lemacare.mx" [(ngModel)]="staffDraft.email" />
+              </label>
+
+              <label class="field">
+                <span>Area</span>
+                <select
+                  name="staffArea"
+                  [ngModel]="staffDraft.areaId"
+                  (ngModelChange)="selectStaffArea($event)"
+                  [disabled]="loading() || areaOptions().length === 0"
+                >
+                  <option value="">{{ loading() ? 'Cargando areas...' : 'Selecciona area' }}</option>
+                  @for (area of areaOptions(); track area.id) {
+                    <option [ngValue]="area.id">{{ area.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Puesto</span>
+                <select
+                  name="staffRole"
+                  [(ngModel)]="staffDraft.jobTypeId"
+                  [disabled]="loadingJobTypes() || !staffDraft.areaId || getStaffJobTypes().length === 0"
+                >
+                  <option value="">
+                    {{ loadingJobTypes() ? 'Cargando puestos...' : staffDraft.areaId && getStaffJobTypes().length === 0 ? 'Sin puestos para esta area' : 'Selecciona puesto' }}
+                  </option>
+                  @for (jobType of getStaffJobTypes(); track jobType.id) {
+                    <option [ngValue]="jobType.id">{{ jobType.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Sede</span>
+                <select name="staffBranch" [(ngModel)]="staffDraft.branchId" [disabled]="branchOptions().length === 0">
+                  <option value="">{{ loading() ? 'Cargando sedes...' : 'Selecciona sede' }}</option>
+                  @for (branch of branchOptions(); track branch.id) {
+                    <option [ngValue]="branch.id">{{ branch.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Turno</span>
+                <select name="staffShift" [(ngModel)]="staffDraft.shiftTimeId" [disabled]="shiftRecords().length === 0">
+                  <option value="">{{ loading() ? 'Cargando horarios...' : 'Selecciona horario' }}</option>
+                  @for (shift of shiftRecords(); track shift.id) {
+                    <option [ngValue]="shift.id">{{ shift.name }} · {{ shift.rangeLabel }}</option>
+                  }
+                </select>
+              </label>
+
+              <div class="staff-form-actions">
+                <button class="save-button" type="button" [disabled]="savingStaff()" (click)="saveStaff()">
+                  {{ savingStaff() ? 'Guardando...' : editingStaffId() ? 'Actualizar' : 'Guardar' }}
+                </button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel-card">
+            <div class="card-head">
+              <div>
+                <span class="card-label">Vista previa</span>
+                <h3>{{ staffDraft.name || 'Nuevo integrante' }}</h3>
+              </div>
+            </div>
+
+            <div class="meta-stack">
+              <div>
+                <span class="mini-label">Area</span>
+                <strong>{{ getSelectedAreaName() }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Puesto</span>
+                <strong>{{ getSelectedJobTypeName() }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Sede</span>
+                <strong>{{ getSelectedStaffBranchName() }}</strong>
+              </div>
+              <div>
+                <span class="mini-label">Turno</span>
+                <strong>{{ getSelectedStaffShiftLabel() }}</strong>
+              </div>
+            </div>
+          </article>
+        </section>
+      }
+    </section>
+  </section>
+</main>
+
+@if (assigningStaffId()) {
+  <div class="assign-modal-backdrop" (click)="closeAssignModal()">
+    <section class="assign-modal" aria-label="Asignar personal a sucursal" (click)="$event.stopPropagation()">
+      <div class="card-head">
+        <div>
+          <span class="card-label">Asignacion directa</span>
+          <h3>Asignar a sucursal</h3>
+        </div>
+        <button class="ghost-button modal-close" type="button" (click)="closeAssignModal()">Cerrar</button>
+      </div>
+
+      <div class="meta-stack assign-modal-summary">
+        <div>
+          <span class="mini-label">Personal</span>
+          <strong>{{ getAssigningStaff()?.name || 'Sin nombre' }}</strong>
+        </div>
+        <div>
+          <span class="mini-label">Puesto</span>
+          <strong>{{ getAssigningStaff()?.jobTypeName || 'Puesto pendiente' }}</strong>
+        </div>
+        <div>
+          <span class="mini-label">Turno</span>
+          <strong>{{ getAssigningStaffShiftLabel() }}</strong>
+        </div>
+      </div>
+
+      <label class="field wide">
+        <span>Sede disponible</span>
+        <select name="assignStaffBranch" [(ngModel)]="assignBranchId" [disabled]="branchOptions().length === 0">
+          <option value="">{{ loading() ? 'Cargando sedes...' : 'Selecciona sede' }}</option>
+          @for (branch of branchOptions(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.name }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="staff-form-actions modal-actions">
+        <button class="ghost-button modal-button" type="button" (click)="closeAssignModal()">Cancelar</button>
+        <button class="save-button modal-button" type="button" [disabled]="savingAssignment()" (click)="confirmAssignStaffToBranch()">
+          {{ savingAssignment() ? 'Asignando...' : 'Asignar a sede' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

@@ -1,0 +1,317 @@
+<main class="dashboard-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item; let index = $index) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="index === 0" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="dashboard-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Panel principal</p>
+        <h1>Dashboard</h1>
+        <p class="topbar-text">
+          Vista central para supervisar residentes, cuidado diario, eventos criticos y la operacion integral del asilo.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ currentShiftLabel() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="dashboard-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Core operativo</p>
+          <h2>Estado general de residentes y operacion</h2>
+        </div>
+        <label class="branch-filter">
+          <span>Sede</span>
+          <select
+            name="dashboardBranch"
+            [ngModel]="selectedBranchId()"
+            (ngModelChange)="branchContextService.setSelectedBranch($event || allBranchesValue)"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <section class="metric-row metric-row--priority">
+        <article class="metric-card critical">
+          <span class="card-label">Alertas criticas</span>
+          <strong>{{ criticalEventsCount() !== null ? criticalEventsCount() : '—' }}</strong>
+          <p>{{ criticalEventsSummary() || 'Cargando...' }}</p>
+        </article>
+        @for (metric of dashboardMetrics.slice(1); track metric.title) {
+          <article
+            class="metric-card"
+            [class.metric-card--medication]="metric.title === 'Medicaciones pendientes'"
+            [class.critical]="metric.tone === 'critical'"
+            [class.warning]="metric.tone === 'warning'"
+            [class.info]="metric.tone === 'info'"
+            [class.finance]="metric.tone === 'finance'"
+          >
+            <span class="card-label">{{ metric.title }}</span>
+            <strong>
+              @if (metric.title === 'Incidencias del dia') {
+                {{ incidentsTodayCount() !== null ? incidentsTodayCount() : '—' }}
+              } @else if (metric.title === 'Medicaciones pendientes') {
+                {{ medicationPendingSummary() }}
+              } @else if (metric.title === 'Pagos vencidos') {
+                {{ overduePaymentsSummary() }}
+              } @else {
+                {{ metric.value }}
+              }
+            </strong>
+            <p>
+              @if (metric.title === 'Incidencias del dia') {
+                {{ incidentsTodaySummary() || 'Cargando...' }}
+              } @else if (metric.title === 'Medicaciones pendientes') {
+                Pendientes reales por turno
+              } @else if (metric.title === 'Pagos vencidos') {
+                {{ overduePaymentsDetail() }}
+              } @else {
+                {{ metric.detail }}
+              }
+            </p>
+          </article>
+        }
+      </section>
+
+      <section class="dashboard-support-row">
+        <article class="metric-card info metric-card--support">
+          <span class="card-label">Residentes activos</span>
+          <strong>{{ totalResidents() !== null ? totalResidents() : '0' }}</strong>
+          <p>Residentes actualmente en seguimiento</p>
+        </article>
+        <article class="metric-card info metric-card--support">
+          <span class="card-label">Eventos del dia</span>
+          <strong>{{ totalEventsToday() !== null ? totalEventsToday() : '0' }}</strong>
+          <p>{{ todayLabel }}</p>
+        </article>
+      </section>
+
+      <section class="dashboard-columns">
+        <div class="dashboard-main-column">
+          <article class="info-card info-card--feature">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Alertas del dia</span>
+                <h3>Incidentes y urgencias</h3>
+              </div>
+              <span class="chip chip-critical">{{ criticalEventsCount() ?? '—' }} alertas</span>
+            </div>
+
+            <div class="stack-list">
+              @if (criticalEventsCount() === 0) {
+                <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Sin alertas criticas hoy.</p>
+              } @else if (criticalEventsCount() === null) {
+                <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Cargando...</p>
+              } @else {
+                @for (alert of todayAlerts(); track alert.id) {
+                  @if (alert.status !== 'cerrada') {
+                    <div class="stack-item">
+                      <div>
+                        <strong>{{ alert.type === 'emergencia' ? 'Emergencia' : alert.type === 'incidencia' ? 'Incidencia' : 'Notificacion' }}</strong>
+                        <p>
+                          {{ alert.description }}
+                          @if (alert.residentName) { · {{ alert.residentName }} }
+                        </p>
+                      </div>
+                      <div class="stack-meta">
+                        <small>{{ alert.createdAt?.toDate()?.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) || '—' }}</small>
+                      </div>
+                    </div>
+                  }
+                }
+              }
+            </div>
+          </article>
+
+          <article class="info-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Bitacora</span>
+                <h3>Incidencias del dia</h3>
+              </div>
+              <span class="chip">Seguimiento</span>
+            </div>
+
+            <div class="timeline-list">
+              @if (incidentsToday().length === 0) {
+                <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Sin incidencias hoy.</p>
+              } @else {
+                @for (incident of incidentsToday(); track incident.id) {
+                  <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                      <strong>{{ incident.type === 'incidencia' ? 'Incidencia' : 'Notificacion' }}</strong>
+                      <p>{{ incident.description }}</p>
+                      <small>{{ incident.createdAt?.toDate()?.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) || '—' }}</small>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          </article>
+        </div>
+
+        <div class="dashboard-side-column">
+          <article class="info-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Eventos del dia</span>
+                <h3>{{ totalEventsToday() !== null ? totalEventsToday() + ' eventos' : 'Cargando...' }}</h3>
+              </div>
+              <span class="chip">{{ todayLabel }}</span>
+            </div>
+
+            <div class="stack-list compact">
+              @if (todayEvents().length === 0 && totalEventsToday() !== null) {
+                <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Sin eventos registrados hoy.</p>
+              }
+              @for (ev of todayEvents(); track $index) {
+                <div class="stack-item">
+                  <div>
+                    <strong>{{ ev.title }}</strong>
+                    <p>{{ ev.type }}</p>
+                  </div>
+                  <div class="stack-meta">
+                    @if (ev.time) { <small>{{ ev.time }}</small> }
+                  </div>
+                </div>
+              }
+            </div>
+          </article>
+
+          <article class="info-card">
+            <div class="card-heading">
+              <div>
+                <span class="card-label">Responsable</span>
+                <h3>Perfil de sesion</h3>
+              </div>
+              <span class="chip">Acceso verificado</span>
+            </div>
+
+            @if (loading()) {
+              <p class="profile-loading">Cargando perfil...</p>
+            } @else {
+              <div class="profile-summary-grid">
+                <div>
+                  <span class="mini-label">Administrador</span>
+                  <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Unidad</span>
+                  <strong>{{ profile()?.customerName || 'No definida' }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Correo</span>
+                  <strong>{{ user()?.email || 'Sin correo' }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Rol</span>
+                  <strong>{{ profile()?.roleName || 'No definido' }}</strong>
+                </div>
+              </div>
+            }
+          </article>
+        </div>
+      </section>
+
+      <section class="content-grid dashboard-bottom-grid">
+        <article class="info-card info-card--finance">
+          <div class="card-heading">
+            <div>
+              <span class="card-label">Finanzas</span>
+              <h3>Pagos vencidos</h3>
+            </div>
+            <span class="chip chip-finance">Cobranza</span>
+          </div>
+
+          <div class="stack-list compact">
+            @if (selectedBranchId() === allBranchesValue) {
+              <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Selecciona una sede para ver pagos vencidos.</p>
+            } @else if (overduePayments().length === 0) {
+              <p style="color:#aaa;font-size:0.84rem;padding:8px 0">Sin pagos vencidos este mes.</p>
+            } @else {
+              @for (payment of overduePayments(); track payment.family) {
+                <div class="stack-item">
+                  <div>
+                    <strong>{{ payment.family }}</strong>
+                    <p>Saldo vencido acumulado</p>
+                  </div>
+                  <div class="stack-meta">
+                    <span>{{ payment.amount }}</span>
+                    <small>{{ payment.days }}</small>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </article>
+
+        <article class="info-card wide-card">
+          <div class="card-heading">
+            <div>
+              <span class="card-label">Operacion</span>
+              <h3>Resumen de operacion</h3>
+            </div>
+            <span class="chip">Turno {{ profile()?.shift || 'General' }}</span>
+          </div>
+
+          <div class="operations-grid">
+            @for (operation of operations; track operation.label) {
+              <div class="operation-item">
+                <div class="operation-copy">
+                  <span>{{ operation.label }}</span>
+                  <strong>{{ operation.value }}</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" [style.width.%]="operation.progress"></div>
+                </div>
+              </div>
+            }
+          </div>
+        </article>
+      </section>
+    </section>
+  </section>
+</main>

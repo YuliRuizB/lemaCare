@@ -1,0 +1,315 @@
+<main class="visits-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Visitas'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="visits-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo de ingresos</p>
+        <h1>Visitas</h1>
+        <p class="topbar-text">
+          Base inicial para registrar ingresos de familiares y visitas de manera rapida.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="visits-panel">
+      <div class="panel-bar">
+        <div class="panel-bar-title">
+          <p class="panel-kicker">Visitas</p>
+        </div>
+        <div class="subnav">
+          <button
+            class="subnav-item"
+            type="button"
+            [class.active]="selectedView() === 'tabla'"
+            (click)="selectView('tabla')"
+          >
+            Activos
+          </button>
+          <button
+            class="subnav-item"
+            type="button"
+            [class.active]="selectedView() === 'registro'"
+            (click)="selectView('registro')"
+          >
+            Registro
+          </button>
+        </div>
+
+        <label class="branch-filter branch-filter--compact">
+          <select name="branchId" [(ngModel)]="visitDraft.branchId">
+            <option value="">Selecciona sede</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (selectedView() === 'tabla') {
+        <section class="visits-card visits-card--table">
+          <div class="panel-heading">
+            <div>
+              <span class="card-label">Activos</span>
+              <h2>Visitas activas</h2>
+            </div>
+            <button class="ghost-button" type="button" (click)="selectView('registro')">Nuevo registro</button>
+          </div>
+
+          <div class="visits-table-wrap">
+            <table class="visits-table">
+              <thead>
+                <tr>
+                  <th>Entrada</th>
+                  <th>Visitante</th>
+                  <th>Residente</th>
+                  <th>Tipo</th>
+                  <th>Salida</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (paginatedActiveVisits().length === 0) {
+                <tr>
+                  <td colspan="5" class="visits-empty-cell">
+                    No hay visitas activas en este momento.
+                  </td>
+                </tr>
+                } @else {
+                  @for (visit of paginatedActiveVisits(); track visit.id) {
+                    <tr>
+                      <td>{{ visit.entryTime || 'Pendiente' }}</td>
+                      <td>{{ visit.visitorName }}</td>
+                      <td>{{ visit.residentName }}</td>
+                      <td>{{ visit.visitType }}</td>
+                      <td>
+                        <button
+                          class="ghost-button ghost-button--sm"
+                          type="button"
+                          (click)="registerExit(visit.id)"
+                          [disabled]="exitingVisitId() === visit.id"
+                        >
+                          {{ exitingVisitId() === visit.id ? '...' : 'Salida' }}
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-footer">
+            <span class="table-count">{{ activeVisits().length }} activo(s)</span>
+            <div class="table-pagination">
+              <button class="ghost-button ghost-button--sm" type="button" (click)="previousActivePage()" [disabled]="activePage === 1">
+                Anterior
+              </button>
+              <span>Pagina {{ activePage }} de {{ activeTotalPages() }}</span>
+              <button class="ghost-button ghost-button--sm" type="button" (click)="nextActivePage()" [disabled]="activePage >= activeTotalPages()">
+                Siguiente
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="visits-card visits-card--table">
+          <div class="panel-heading panel-heading--history">
+            <div class="history-heading">
+              <span class="card-label">Historico</span>
+              <h2>Registros del dia</h2>
+              <p>{{ selectedHistoryDateLabel() }}</p>
+            </div>
+
+            <label class="field field--date-filter">
+              <span>Fecha</span>
+              <input type="date" [ngModel]="historyDate" (ngModelChange)="setHistoryDate($event)" name="historyDate" />
+            </label>
+          </div>
+
+          <div class="visits-table-wrap">
+            <table class="visits-table">
+              <thead>
+                <tr>
+                  <th>Entrada</th>
+                  <th>Visitante</th>
+                  <th>Residente</th>
+                  <th>Tipo</th>
+                  <th>Salida</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (paginatedHistoricalVisits().length === 0) {
+                  <tr>
+                    <td colspan="5" class="visits-empty-cell">
+                      No hay registros para la fecha seleccionada.
+                    </td>
+                  </tr>
+                } @else {
+                  @for (visit of paginatedHistoricalVisits(); track visit.id) {
+                    <tr>
+                      <td>{{ visit.entryTime || 'Pendiente' }}</td>
+                      <td>{{ visit.visitorName }}</td>
+                      <td>{{ visit.residentName }}</td>
+                      <td>{{ visit.visitType }}</td>
+                      <td>{{ visit.exitTime || 'Pendiente' }}</td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-footer">
+            <span class="table-count">{{ historicalVisits().length }} registro(s)</span>
+            <div class="table-pagination">
+              <button class="ghost-button ghost-button--sm" type="button" (click)="previousHistoricalPage()" [disabled]="historicalPage === 1">
+                Anterior
+              </button>
+              <span>Pagina {{ historicalPage }} de {{ historicalTotalPages() }}</span>
+              <button class="ghost-button ghost-button--sm" type="button" (click)="nextHistoricalPage()" [disabled]="historicalPage >= historicalTotalPages()">
+                Siguiente
+              </button>
+            </div>
+          </div>
+        </section>
+      } @else {
+        <form class="visits-form">
+          <div class="panel-heading">
+            <div>
+              <span class="card-label">Registro rapido</span>
+              <h2>Ingreso de visita</h2>
+            </div>
+            <button class="ghost-button" type="button" (click)="generateVisit()" [disabled]="saving()">
+              {{ saving() ? 'Guardando...' : 'Generar Visita' }}
+            </button>
+          </div>
+
+          <section class="visits-card">
+            <span class="card-label">Datos principales</span>
+            <div class="form-grid">
+              <label class="field">
+                <span>Visitante</span>
+                <input name="visitorName" type="text" placeholder="Nombre completo del visitante" [(ngModel)]="visitDraft.visitorName" />
+              </label>
+
+              <label class="field">
+                <span>Residente visitado</span>
+                <select name="residentName" [(ngModel)]="visitDraft.residentName">
+                  <option value="">Selecciona residente</option>
+                  @if (visitDraft.visitType === 'Visita Grupal') {
+                    <option [ngValue]="'Todos los residentes'">Todos los residentes</option>
+                  }
+                  @for (resident of filteredResidentOptions(); track resident.id) {
+                    <option [ngValue]="resident.name">{{ resident.name }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Tipo de visita</span>
+                <select name="visitType" [(ngModel)]="visitDraft.visitType">
+                  <option value="">Selecciona tipo</option>
+                  @for (option of visitTypeOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Parentesco (si aplica)</span>
+                <input name="relationship" type="text" placeholder="Ej. Hija, sobrino, amigo" [(ngModel)]="visitDraft.relationship" />
+              </label>
+            </div>
+          </section>
+
+          <section class="visits-grid">
+            <article class="visits-card">
+              <span class="card-label">Control de acceso</span>
+              <div class="form-grid form-grid--stacked">
+                <label class="field">
+                  <span>Hora de entrada</span>
+                  <input name="entryTime" type="time" [(ngModel)]="visitDraft.entryTime" />
+                </label>
+
+                <label class="field">
+                  <span>Hora de salida</span>
+                  <input name="exitTime" type="time" [(ngModel)]="visitDraft.exitTime" />
+                </label>
+              </div>
+            </article>
+
+            <article class="visits-card">
+              <span class="card-label">Validacion</span>
+              <div class="form-grid form-grid--stacked">
+                <label class="field">
+                  <span>Fotografia (opcional)</span>
+                  <input name="photo" type="file" accept="image/*" (change)="onPhotoSelected($event)" />
+                </label>
+
+                @if (visitDraft.photoName) {
+                  <p class="helper-copy">Archivo seleccionado: {{ visitDraft.photoName }}</p>
+                }
+
+                <label class="field">
+                  <span>Firma de entrada</span>
+                  <input name="entrySignature" type="text" placeholder="Nombre o referencia de firma" [(ngModel)]="visitDraft.entrySignature" />
+                </label>
+
+                <label class="field">
+                  <span>Firma de salida</span>
+                  <input name="exitSignature" type="text" placeholder="Se completa al salir" [(ngModel)]="visitDraft.exitSignature" />
+                </label>
+              </div>
+            </article>
+          </section>
+
+          <section class="visits-card">
+            <span class="card-label">Observaciones</span>
+            <label class="field">
+              <textarea
+                name="observations"
+                rows="4"
+                placeholder="Notas adicionales sobre la visita, restricciones, objetos entregados o comentarios del acceso"
+                [(ngModel)]="visitDraft.observations"
+              ></textarea>
+            </label>
+          </section>
+        </form>
+      }
+    </section>
+  </section>
+</main>

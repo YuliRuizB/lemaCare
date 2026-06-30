@@ -1,0 +1,187 @@
+<main class="documents-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Documentos'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="documents-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo documental</p>
+        <h1>Documentos</h1>
+        <p class="topbar-text">
+          Bitacora por paciente para recetas, consentimientos, comprobantes y archivos de seguimiento.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="documents-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Control de expediente</p>
+          <h2>Bitacora documental por residente</h2>
+        </div>
+        <span class="panel-badge">Datos demo</span>
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of summaries; track summary.title) {
+          <article class="summary-card" [class.teal]="summary.tone === 'teal'" [class.gold]="summary.tone === 'gold'" [class.coral]="summary.tone === 'coral'">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <p>{{ summary.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="layout-grid">
+        <section class="list-card">
+          <div class="list-head">
+            <span class="card-label">Residentes</span>
+            <strong>{{ patientLogs().length }} expedientes</strong>
+          </div>
+
+          <div class="patient-list">
+            @for (entry of patientLogs(); track entry.id) {
+              <button
+                class="patient-row"
+                type="button"
+                [class.active]="selectedPatient()?.id === entry.id"
+                (click)="selectPatient(entry.id)"
+              >
+                <div>
+                  <strong>{{ entry.resident }}</strong>
+                  <p>{{ entry.room }} · {{ entry.family }}</p>
+                </div>
+                <span class="patient-time">{{ entry.lastUpdate }}</span>
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="detail-grid">
+          @if (selectedPatient(); as patient) {
+            <article class="detail-card hero-card">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Bitacora activa</span>
+                  <h3>{{ patient.resident }}</h3>
+                </div>
+                <span class="detail-meta">{{ patient.room }}</span>
+              </div>
+
+              <div class="mini-grid">
+                <div>
+                  <span class="mini-label">Familia responsable</span>
+                  <strong>{{ patient.family }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Ultima actualizacion</span>
+                  <strong>{{ patient.lastUpdate }}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article class="detail-card">
+              <span class="card-label">Resumen documental</span>
+              <div class="document-stats">
+                <div class="doc-stat">
+                  <span>Recetas</span>
+                  <strong>{{ recipeCount() }}</strong>
+                </div>
+                <div class="doc-stat">
+                  <span>Consentimientos</span>
+                  <strong>{{ consentCount() }}</strong>
+                </div>
+                <div class="doc-stat">
+                  <span>Comprobantes</span>
+                  <strong>{{ receiptCount() }}</strong>
+                </div>
+                <div class="doc-stat">
+                  <span>Archivos</span>
+                  <strong>{{ archiveCount() }}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article class="detail-card">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Bitacora</span>
+                  <h3>Registro por Residente</h3>
+                </div>
+              </div>
+
+              <div class="timeline-list">
+                @for (doc of patient.documents; track doc.id) {
+                  <div class="timeline-item">
+                    <span
+                      class="timeline-dot"
+                      [class.recipe]="doc.type === 'Receta'"
+                      [class.consent]="doc.type === 'Consentimiento'"
+                      [class.receipt]="doc.type === 'Comprobante'"
+                      [class.file]="doc.type === 'Archivo'"
+                    ></span>
+                    <div class="timeline-body">
+                      <div class="timeline-head">
+                        <span class="timeline-type">{{ doc.type }}</span>
+                        <span class="timeline-status">{{ doc.status }}</span>
+                      </div>
+                      <strong>{{ doc.title }}</strong>
+                      <p>{{ doc.note }}</p>
+                      <small>{{ doc.date }} · {{ doc.uploadedBy }}</small>
+                    </div>
+                  </div>
+                }
+              </div>
+            </article>
+          } @else {
+            <article class="detail-card empty-card">
+              <span class="card-label">Sin expedientes</span>
+              <h3>No hay bitacoras disponibles</h3>
+              <p>Selecciona otro residente o agrega archivos para comenzar el seguimiento.</p>
+            </article>
+          }
+        </section>
+      </div>
+    </section>
+  </section>
+</main>

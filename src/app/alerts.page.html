@@ -1,0 +1,527 @@
+<main class="alerts-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Alertas'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="alerts-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo de seguimiento</p>
+        <h1>Alertas e Incidencias</h1>
+        <p class="topbar-text">
+          Registro en tiempo real de emergencias e incidencias por residente y sede.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="dashboard-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Seguimiento operativo</p>
+          <h2>Control de alertas</h2>
+        </div>
+
+        <div class="panel-actions">
+          <label class="branch-filter">
+            <span>Sede</span>
+            <select
+              name="alertsBranchFilter"
+              [ngModel]="selectedBranchId()"
+              (ngModelChange)="changeBranch($event)"
+              [disabled]="branchOptions().length === 0"
+            >
+              <option [ngValue]="allBranchesValue">Todas las sedes</option>
+              @for (branch of branchOptions(); track branch.id) {
+                <option [ngValue]="branch.id">{{ branch.name }}</option>
+              }
+            </select>
+          </label>
+
+          <button class="primary-button" type="button" (click)="openCreateModal()">
+            + Levantar alerta
+          </button>
+        </div>
+      </div>
+
+      <section class="metric-row">
+        @for (s of summaries(); track s.title) {
+          <article
+            class="metric-card"
+            [class.critical]="s.tone === 'critical'"
+            [class.warning]="s.tone === 'warning'"
+            [class.info]="s.tone === 'info'"
+            [class.resolved]="s.tone === 'resolved'"
+          >
+            <span class="card-label">{{ s.title }}</span>
+            <strong>{{ s.value }}</strong>
+            <p>{{ s.detail }}</p>
+          </article>
+        }
+      </section>
+
+      <div class="subnav">
+        <button
+          class="subnav-item subnav-item--alta"
+          type="button"
+          [class.active]="selectedTab() === 'alta_prioridad'"
+          (click)="selectTab('alta_prioridad')"
+        >
+          ⚕️ Alta prioridad
+        </button>
+        <button
+          class="subnav-item"
+          type="button"
+          [class.active]="selectedTab() === 'emergencias'"
+          (click)="selectTab('emergencias')"
+        >
+          Emergencias
+        </button>
+        <button
+          class="subnav-item"
+          type="button"
+          [class.active]="selectedTab() === 'incidencias'"
+          (click)="selectTab('incidencias')"
+        >
+          Incidencias
+        </button>
+        <button
+          class="subnav-item"
+          type="button"
+          [class.active]="selectedTab() === 'cerradas'"
+          (click)="selectTab('cerradas')"
+        >
+          Cerradas
+        </button>
+      </div>
+
+      @if (selectedTab() === 'cerradas') {
+        <div class="closed-date-filter">
+          <label class="date-filter-field">
+            <span>Desde</span>
+            <input
+              type="date"
+              [ngModel]="closedFromDate()"
+              (ngModelChange)="closedFromDate.set($event); currentPage.set(0)"
+            />
+          </label>
+          <label class="date-filter-field">
+            <span>Hasta</span>
+            <input
+              type="date"
+              [ngModel]="closedToDate()"
+              (ngModelChange)="closedToDate.set($event); currentPage.set(0)"
+            />
+          </label>
+          @if (closedFromDate() || closedToDate()) {
+            <button class="date-clear-btn" type="button" (click)="clearDateFilter()">
+              Limpiar filtro
+            </button>
+          }
+          <span class="date-filter-count">
+            {{ filteredAlerts().length }} resultado{{ filteredAlerts().length !== 1 ? 's' : '' }}
+          </span>
+        </div>
+      }
+
+      <section class="alerts-list">
+        @for (alert of paginatedAlerts(); track alert.id) {
+          <article
+            class="alert-card"
+            [class.emergency]="alert.type === 'emergencia'"
+            [class.health-alert]="alert.type === 'alerta_salud' && !isStabilized(alert)"
+            [class.health-stabilized]="alert.type === 'alerta_salud' && isStabilized(alert)"
+            [class.priority-alta]="alert.type === 'incidencia' && alert.priority === 'alta'"
+            [class.priority-media]="alert.type === 'incidencia' && alert.priority === 'media'"
+            [class.priority-baja]="alert.type === 'incidencia' && alert.priority === 'baja'"
+            [class.is-closed]="alert.status === 'cerrada'"
+            [class.is-clickable]="alert.type === 'alerta_salud'"
+            (click)="alert.type === 'alerta_salud' && openAlertDetail(alert)"
+          >
+            <div class="alert-main">
+              <div class="alert-badges">
+                <span class="alert-type-chip" [class.alert-type-chip--salud]="alert.type === 'alerta_salud'">
+                  {{ alert.type === 'emergencia' ? 'Emergencia'
+                   : alert.type === 'notificacion' ? 'Notificación'
+                   : alert.type === 'alerta_salud' ? '⚕️ Alerta de salud'
+                   : 'Incidencia' }}
+                </span>
+                @if (alert.type !== 'alerta_salud') {
+                  <span class="priority-chip priority-chip--{{ alert.priority }}">
+                    {{ alert.priority | titlecase }}
+                  </span>
+                }
+              </div>
+
+              @if (alert.type === 'alerta_salud' && alert.affectedVitals?.length) {
+                <div class="affected-vitals-row">
+                  @for (v of alert.affectedVitals!; track v.vital) {
+                    <span class="affected-vital-chip" [class.affected-vital-chip--high]="v.direction.toLowerCase().includes('encima') || v.direction === 'Alta'">
+                      {{ v.vital }}: <strong>{{ v.value }}</strong>
+                      <span class="avc-dir">{{ v.direction }}</span>
+                    </span>
+                  }
+                </div>
+              } @else {
+                <p class="alert-description">{{ alert.description }}</p>
+              }
+
+              @if (alert.type === 'alerta_salud' && alert.lastFollowUpAt) {
+                <div class="alert-followup-summary">
+                  <span class="followup-summary-label">Último seguimiento</span>
+                  <div class="followup-summary-vitals">
+                    @if (alert.lastFollowUpVitals?.bloodPressure) {
+                      <span class="fvs-chip">💓 {{ alert.lastFollowUpVitals!.bloodPressure }}</span>
+                    }
+                    @if (alert.lastFollowUpVitals?.heartRate) {
+                      <span class="fvs-chip">❤️ {{ alert.lastFollowUpVitals!.heartRate }} lpm</span>
+                    }
+                    @if (alert.lastFollowUpVitals?.glucose) {
+                      <span class="fvs-chip">🔬 {{ alert.lastFollowUpVitals!.glucose }} mg/dL</span>
+                    }
+                    @if (alert.lastFollowUpVitals?.oxygenSaturation) {
+                      <span class="fvs-chip">🫁 {{ alert.lastFollowUpVitals!.oxygenSaturation }}%</span>
+                    }
+                  </div>
+                  @if (alert.lastFollowUpComment) {
+                    <p class="followup-summary-comment">{{ alert.lastFollowUpComment }}</p>
+                  }
+                  <span class="followup-summary-meta">{{ formatDate(alert.lastFollowUpAt) }} · {{ alert.lastFollowUpByName }}</span>
+                </div>
+              }
+
+              <div class="alert-footer-meta">
+                <span class="mini-label">{{ formatDate(alert.createdAt) }}</span>
+                <span class="mini-label">{{ alert.branchName }}</span>
+              </div>
+            </div>
+
+            <div class="alert-side">
+              <div class="alert-meta-grid">
+                <div>
+                  <span class="mini-label">Residente</span>
+                  <strong>{{ alert.residentName }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Reportado por</span>
+                  <strong>{{ alert.reportedByName }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Estado</span>
+                  <span class="status-chip status-chip--{{ alert.status }}">{{ alert.status | titlecase }}</span>
+                </div>
+                @if (alert.type === 'alerta_salud') {
+                  <div>
+                    <span class="mini-label">Tutor notificado</span>
+                    <span class="tutor-notif-chip" [class.tutor-notif-chip--yes]="alert.tutorNotified" [class.tutor-notif-chip--no]="!alert.tutorNotified">
+                      {{ alert.tutorNotified ? '✓ Sí' : '✗ No' }}
+                    </span>
+                  </div>
+                }
+              </div>
+
+              @if (alert.status !== 'cerrada') {
+                <div class="alert-actions">
+                  @if (alert.status === 'abierta') {
+                    <button
+                      class="action-btn action-btn--attention"
+                      type="button"
+                      (click)="$event.stopPropagation(); updateStatus(alert.id, 'en_atencion')"
+                    >
+                      En atención
+                    </button>
+                  }
+                  <button
+                    class="action-btn action-btn--close"
+                    type="button"
+                    (click)="$event.stopPropagation(); updateStatus(alert.id, 'cerrada')"
+                  >
+                    Cerrar
+                  </button>
+                </div>
+              }
+            </div>
+          </article>
+        } @empty {
+          <div class="alerts-empty">
+            <strong>Sin alertas</strong>
+            <p>No hay registros en esta categoria para la sede seleccionada.</p>
+          </div>
+        }
+      </section>
+
+      @if (totalPages() > 1) {
+        <div class="pagination-bar">
+          <button
+            class="page-btn"
+            type="button"
+            [disabled]="currentPage() === 0"
+            (click)="currentPage.set(currentPage() - 1)"
+          >
+            ← Anterior
+          </button>
+          <span class="page-indicator">
+            Página {{ currentPage() + 1 }} de {{ totalPages() }}
+          </span>
+          <button
+            class="page-btn"
+            type="button"
+            [disabled]="currentPage() >= totalPages() - 1"
+            (click)="currentPage.set(currentPage() + 1)"
+          >
+            Siguiente →
+          </button>
+        </div>
+      }
+    </section>
+  </section>
+</main>
+
+@if (showCreateModal()) {
+  <div class="modal-backdrop" (click)="closeCreateModal()">
+    <section class="alert-modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <span class="card-label">Nueva alerta</span>
+          <h3>Levantar incidencia o emergencia</h3>
+        </div>
+        <button class="modal-close" type="button" (click)="closeCreateModal()">Cerrar</button>
+      </div>
+
+      <div class="modal-grid">
+        <label class="modal-field">
+          <span>Tipo</span>
+          <select name="alertType" [(ngModel)]="alertDraft.type">
+            <option value="incidencia">Incidencia</option>
+            <option value="emergencia">Emergencia</option>
+            <option value="notificacion">Notificacion</option>
+          </select>
+        </label>
+
+        <label class="modal-field">
+          <span>Residente</span>
+          <select name="alertResident" [(ngModel)]="alertDraft.residentId">
+            <option value="">Selecciona residente</option>
+            @for (r of filteredResidents(); track r.id) {
+              <option [ngValue]="r.id">{{ r.name }} — {{ r.branchName }}</option>
+            }
+          </select>
+        </label>
+
+        @if (alertDraft.type === 'incidencia') {
+          <label class="modal-field">
+            <span>Prioridad</span>
+            <select name="alertPriority" [(ngModel)]="alertDraft.priority">
+              <option value="alta">Alta</option>
+              <option value="media">Media</option>
+              <option value="baja">Baja</option>
+            </select>
+          </label>
+        }
+      </div>
+
+      <label class="modal-field modal-field--full">
+        <span>Descripcion del evento</span>
+        <textarea
+          name="alertDescription"
+          rows="4"
+          placeholder="Describe con detalle qué ocurrió..."
+          [(ngModel)]="alertDraft.description"
+        ></textarea>
+      </label>
+
+      <label class="notify-check">
+        <input type="checkbox" name="alertNotifyTutor" [(ngModel)]="alertDraft.notifyTutor" />
+        <span>Reportar al titular del residente</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="secondary-button" type="button" (click)="closeCreateModal()">Cancelar</button>
+        <button
+          class="primary-button"
+          type="button"
+          (click)="createAlert()"
+          [disabled]="saving() || !alertDraft.residentId || !alertDraft.description.trim()"
+        >
+          {{ saving() ? 'Guardando...' : 'Levantar alerta' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (selectedAlertDetail(); as detail) {
+  <div class="modal-backdrop" (click)="closeAlertDetail()">
+    <section class="alert-detail-modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <span class="card-label alert-type-chip--salud">⚕️ Alerta de salud</span>
+          <h3>{{ detail.residentName }}</h3>
+          <small class="detail-meta">{{ detail.branchName }} · {{ formatDate(detail.createdAt) }} · Reportado por {{ detail.reportedByName }}</small>
+        </div>
+        <button class="modal-close" type="button" (click)="closeAlertDetail()">Cerrar</button>
+      </div>
+
+      <p class="detail-description">{{ detail.description }}</p>
+
+      <div class="detail-badges">
+        <span class="status-chip status-chip--{{ detail.status }}">{{ detail.status | titlecase }}</span>
+        <span class="tutor-notif-chip" [class.tutor-notif-chip--yes]="detail.tutorNotified" [class.tutor-notif-chip--no]="!detail.tutorNotified">
+          Tutor: {{ detail.tutorNotified ? '✓ Notificado' : '✗ No notificado' }}
+        </span>
+      </div>
+
+      <div class="detail-chart-section">
+        <p class="detail-section-label">Tendencia de signos vitales</p>
+        @if (loadingAlertChart()) {
+          <div class="chart-loading">Cargando datos...</div>
+        } @else if (combinedChartEntries().length >= 2) {
+          <app-vitals-chart [entries]="combinedChartEntries()" />
+        } @else {
+          <div class="chart-loading">Se necesitan al menos 2 registros para mostrar tendencia.</div>
+        }
+      </div>
+
+      <div class="followup-section">
+        <p class="detail-section-label">Seguimiento</p>
+
+        @if (alertFollowUps().length) {
+          <div class="followup-timeline">
+            @for (fu of alertFollowUps(); track fu.id) {
+              <div class="followup-entry" [class.followup-entry--vitals]="fu.type === 'vitals'">
+                <div class="followup-icon">{{ fu.type === 'vitals' ? '🩺' : '💬' }}</div>
+                <div class="followup-body">
+                  @if (fu.type === 'vitals' && fu.vitals) {
+                    <div class="followup-vitals-row">
+                      @if (fu.vitals.bloodPressure) {
+                        <span class="fv-chip">💓 {{ fu.vitals.bloodPressure }} mmHg</span>
+                      }
+                      @if (fu.vitals.heartRate) {
+                        <span class="fv-chip">❤️ {{ fu.vitals.heartRate }} lpm</span>
+                      }
+                      @if (fu.vitals.glucose) {
+                        <span class="fv-chip">🔬 {{ fu.vitals.glucose }} mg/dL</span>
+                      }
+                      @if (fu.vitals.oxygenSaturation) {
+                        <span class="fv-chip">🫁 {{ fu.vitals.oxygenSaturation }}%</span>
+                      }
+                    </div>
+                  }
+                  @if (fu.comment) {
+                    <p class="followup-comment">{{ fu.comment }}</p>
+                  }
+                  <span class="followup-meta">{{ fu.createdByName }} · {{ formatDate(fu.createdAt) }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (detail.status !== 'cerrada') {
+          <div class="followup-form">
+            <label class="followup-check">
+              <input type="checkbox" [(ngModel)]="followUpDraft.includeVitals" name="fuIncludeVitals" />
+              <span>Registrar signos vitales</span>
+            </label>
+
+            @if (followUpDraft.includeVitals) {
+              <div class="followup-vitals-grid">
+                <label class="modal-field">
+                  <span>Presión arterial</span>
+                  <input type="text" name="fuBp" placeholder="120/80" [(ngModel)]="followUpDraft.bloodPressure" />
+                </label>
+                <label class="modal-field">
+                  <span>Frec. cardiaca (lpm)</span>
+                  <input type="number" name="fuHr" placeholder="72" [ngModel]="followUpDraft.heartRate" (ngModelChange)="followUpDraft.heartRate = coerceString($event)" />
+                </label>
+                <label class="modal-field">
+                  <span>Glucosa (mg/dL)</span>
+                  <input type="number" name="fuGlu" placeholder="100" [ngModel]="followUpDraft.glucose" (ngModelChange)="followUpDraft.glucose = coerceString($event)" />
+                </label>
+                <label class="modal-field">
+                  <span>SpO₂ (%)</span>
+                  <input type="number" name="fuSpo2" placeholder="98" [ngModel]="followUpDraft.oxygenSaturation" (ngModelChange)="followUpDraft.oxygenSaturation = coerceString($event)" />
+                </label>
+              </div>
+            }
+
+            <label class="modal-field followup-comment-field">
+              <span>Comentario (opcional)</span>
+              <textarea
+                name="fuComment"
+                rows="3"
+                placeholder="Observaciones del seguimiento..."
+                [(ngModel)]="followUpDraft.comment"
+              ></textarea>
+            </label>
+
+            <div class="followup-actions">
+              <button
+                class="primary-button"
+                type="button"
+                [disabled]="savingFollowUp() || (!followUpDraft.comment.trim() && !followUpDraft.includeVitals)"
+                (click)="saveFollowUp()"
+              >
+                {{ savingFollowUp() ? 'Guardando...' : 'Guardar seguimiento' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="followup-email-section">
+            <p class="detail-section-label">Notificar al tutor</p>
+            <div class="followup-email-row">
+              <button
+                class="email-btn email-btn--improved"
+                type="button"
+                [disabled]="sendingEmail()"
+                (click)="sendFollowUpEmail('improved')"
+              >
+                ✓ Ha mejorado
+              </button>
+              <button
+                class="email-btn email-btn--same"
+                type="button"
+                [disabled]="sendingEmail()"
+                (click)="sendFollowUpEmail('same')"
+              >
+                → Sigue en seguimiento
+              </button>
+            </div>
+            <p class="followup-email-note">Incluye el comentario y vitales del formulario si los llenaste.</p>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+}

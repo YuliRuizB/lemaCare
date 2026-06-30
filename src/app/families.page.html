@@ -1,0 +1,508 @@
+<main class="families-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label) {
+        <a class="nav-item" [class.active]="item.label === 'Familias'" [routerLink]="item.path">
+          <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="families-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo vincular</p>
+        <h1>Familias</h1>
+        <p class="topbar-text">
+          Tutores y contactos de emergencia de cada residente, con gestion de acceso a la plataforma.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="families-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="panel-kicker">Contactos registrados</p>
+          <h2>Tutores y emergencias</h2>
+        </div>
+
+        <label class="branch-filter">
+          <span>Vista por sede</span>
+          <select
+            name="familiesBranchFilter"
+            [ngModel]="selectedBranchId()"
+            (ngModelChange)="changeBranch($event)"
+            [disabled]="branchOptions().length === 0"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <section class="summary-grid">
+        @for (summary of summaries(); track summary.title) {
+          <article class="summary-card">
+            <span class="card-label">{{ summary.title }}</span>
+            <strong>{{ summary.value }}</strong>
+            <small>{{ summary.detail }}</small>
+          </article>
+        }
+      </section>
+
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input
+          class="search-input"
+          type="search"
+          name="familiesSearch"
+          placeholder="Buscar por residente o familiar..."
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearch($event)"
+        />
+        @if (searchQuery()) {
+          <button class="search-clear" type="button" (click)="onSearch('')">✕</button>
+        }
+      </div>
+
+      <div class="subnav">
+        @for (tab of tabs; track tab) {
+          <button
+            class="subnav-item"
+            type="button"
+            [class.active]="selectedTab() === tab"
+            (click)="selectTab(tab)"
+          >
+            {{ tab }}
+          </button>
+        }
+      </div>
+
+      @if (loading()) {
+        <div class="fam-empty"><p>Cargando contactos...</p></div>
+      } @else if (filteredRows().length === 0) {
+        <div class="fam-empty">
+          @if (searchQuery()) {
+            <strong>Sin resultados para "{{ searchQuery() }}"</strong>
+            <p>Intenta con otro nombre de residente o familiar.</p>
+          } @else {
+            <strong>Sin contactos registrados</strong>
+            <p>Los tutores y contactos de emergencia se registran en el expediente de cada residente.</p>
+          }
+        </div>
+      } @else {
+        <div class="fam-table">
+
+          <!-- Encabezado -->
+          <div class="fam-table-head">
+            <span class="fam-th fam-th-resident">Residente</span>
+            <span class="fam-th">Tutor</span>
+            <span class="fam-th">Emergencia</span>
+            <span class="fam-th fam-th-actions"></span>
+          </div>
+
+          @for (row of pagedRows(); track row.residentId) {
+            <div class="fam-row">
+
+              <!-- Residente -->
+              <div class="fam-cell fam-cell-resident">
+                <strong class="fam-resident-name">{{ row.residentName }}</strong>
+                <span class="fam-branch-tag">{{ row.branchName }}</span>
+              </div>
+
+              <!-- Tutor -->
+              <div class="fam-cell">
+                @if (row.tutor.hasData) {
+                  <span class="fam-contact-name">{{ row.tutor.name }}</span>
+                  <span class="fam-contact-rel">{{ row.tutor.relation }}</span>
+                  @if (selectedTab() === 'Contactos') {
+                    <div class="fam-contact-meta">
+                      @if (row.tutor.phone) { <span>📞 {{ row.tutor.phone }}</span> }
+                      @if (row.tutor.email) { <span>✉ {{ row.tutor.email }}</span> }
+                    </div>
+                    @if (row.tutor.email) {
+                      <div class="fam-btn-row">
+                        <button class="fam-btn-mail" type="button" (click)="openMailModal(row, 'tutor')">Correo</button>
+                        <button class="fam-btn-hist" type="button" (click)="openHistoryModal(row.tutor.name, row.tutor.email)">Historial</button>
+                      </div>
+                    }
+                  } @else {
+                    <div class="fam-access-row">
+                      <span class="access-chip"
+                        [class.access-chip--active]="row.tutor.hasAccess"
+                        [class.access-chip--suspended]="row.tutor.accessStatus === 'suspendido'">
+                        @if (row.tutor.accessStatus === 'pin_generado') { PIN generado }
+                        @else if (row.tutor.accessStatus === 'activo') { Activo }
+                        @else if (row.tutor.accessStatus === 'suspendido') { Suspendido }
+                        @else { Sin acceso }
+                      </span>
+                      @if (!row.tutor.hasAccess && row.tutor.email) {
+                        <button class="btn-invite" type="button"
+                          [disabled]="isSavingSlot(row, 'tutor')"
+                          (click)="inviteSlot(row, 'tutor')">
+                          {{ isSavingSlot(row, 'tutor') ? '...' : 'Generar PIN' }}
+                        </button>
+                      } @else if (row.tutor.hasAccess) {
+                        <button class="btn-revoke" type="button"
+                          [disabled]="isSavingSlot(row, 'tutor')"
+                          (click)="revokeSlot(row, 'tutor')">
+                          {{ isSavingSlot(row, 'tutor') ? '...' : 'Revocar' }}
+                        </button>
+                      }
+                    </div>
+                    @if (row.tutor.hasAccess && row.tutor.accessPin) {
+                      <div class="pin-display">
+                        <span class="pin-label">PIN</span>
+                        <span class="pin-code">{{ row.tutor.accessPin }}</span>
+                        @if (row.tutor.email) {
+                          <button class="btn-pin-email" type="button"
+                            [disabled]="sendingPinEmailKey() === row.residentId + '-tutor'"
+                            (click)="sendPinEmail(row, 'tutor')">
+                            @if (pinEmailSentKey() === row.residentId + '-tutor') { ✓ }
+                            @else if (sendingPinEmailKey() === row.residentId + '-tutor') { ... }
+                            @else { Enviar }
+                          </button>
+                        }
+                      </div>
+                    }
+                  }
+                } @else {
+                  <span class="fam-empty-slot">—</span>
+                }
+              </div>
+
+              <!-- Emergencia -->
+              <div class="fam-cell">
+                @if (row.emergency.hasData) {
+                  <span class="fam-contact-name">{{ row.emergency.name }}</span>
+                  <span class="fam-contact-rel">{{ row.emergency.relation }}</span>
+                  @if (selectedTab() === 'Contactos') {
+                    <div class="fam-contact-meta">
+                      @if (row.emergency.phone) { <span>📞 {{ row.emergency.phone }}</span> }
+                      @if (row.emergency.email) { <span>✉ {{ row.emergency.email }}</span> }
+                    </div>
+                    @if (row.emergency.email) {
+                      <div class="fam-btn-row">
+                        <button class="fam-btn-mail" type="button" (click)="openMailModal(row, 'emergency')">Correo</button>
+                        <button class="fam-btn-hist" type="button" (click)="openHistoryModal(row.emergency.name, row.emergency.email)">Historial</button>
+                      </div>
+                    }
+                  } @else {
+                    <div class="fam-access-row">
+                      <span class="access-chip"
+                        [class.access-chip--active]="row.emergency.hasAccess"
+                        [class.access-chip--suspended]="row.emergency.accessStatus === 'suspendido'">
+                        @if (row.emergency.accessStatus === 'pin_generado') { PIN generado }
+                        @else if (row.emergency.accessStatus === 'activo') { Activo }
+                        @else if (row.emergency.accessStatus === 'suspendido') { Suspendido }
+                        @else { Sin acceso }
+                      </span>
+                      @if (!row.emergency.hasAccess && row.emergency.email) {
+                        <button class="btn-invite" type="button"
+                          [disabled]="isSavingSlot(row, 'emergency')"
+                          (click)="inviteSlot(row, 'emergency')">
+                          {{ isSavingSlot(row, 'emergency') ? '...' : 'Generar PIN' }}
+                        </button>
+                      } @else if (row.emergency.hasAccess) {
+                        <button class="btn-revoke" type="button"
+                          [disabled]="isSavingSlot(row, 'emergency')"
+                          (click)="revokeSlot(row, 'emergency')">
+                          {{ isSavingSlot(row, 'emergency') ? '...' : 'Revocar' }}
+                        </button>
+                      }
+                    </div>
+                    @if (row.emergency.hasAccess && row.emergency.accessPin) {
+                      <div class="pin-display">
+                        <span class="pin-label">PIN</span>
+                        <span class="pin-code">{{ row.emergency.accessPin }}</span>
+                        @if (row.emergency.email) {
+                          <button class="btn-pin-email" type="button"
+                            [disabled]="sendingPinEmailKey() === row.residentId + '-emergency'"
+                            (click)="sendPinEmail(row, 'emergency')">
+                            @if (pinEmailSentKey() === row.residentId + '-emergency') { ✓ }
+                            @else if (sendingPinEmailKey() === row.residentId + '-emergency') { ... }
+                            @else { Enviar }
+                          </button>
+                        }
+                      </div>
+                    }
+                  }
+                } @else {
+                  <span class="fam-empty-slot">—</span>
+                }
+              </div>
+
+              <!-- Acciones -->
+              <div class="fam-cell fam-cell-actions">
+                <button class="btn-edit" type="button" (click)="openEditModal(row)">Editar</button>
+              </div>
+
+            </div>
+          }
+        </div>
+
+        <!-- Paginacion -->
+        @if (totalPages() > 1) {
+          <div class="fam-pagination">
+            <button class="fam-page-btn" type="button"
+              [disabled]="currentPage() === 1"
+              (click)="goToPage(currentPage() - 1)">‹</button>
+            @for (p of [].constructor(totalPages()); track $index) {
+              <button class="fam-page-btn"
+                [class.fam-page-btn--active]="currentPage() === $index + 1"
+                type="button"
+                (click)="goToPage($index + 1)">{{ $index + 1 }}</button>
+            }
+            <button class="fam-page-btn" type="button"
+              [disabled]="currentPage() === totalPages()"
+              (click)="goToPage(currentPage() + 1)">›</button>
+            <span class="fam-page-info">{{ filteredRows().length }} residentes · página {{ currentPage() }} de {{ totalPages() }}</span>
+          </div>
+        }
+      }
+    </section>
+  </section>
+</main>
+
+<!-- Modal de historial de correos -->
+@if (historyModal()) {
+  <div class="modal-backdrop" (click)="closeHistoryModal()">
+    <section class="hist-modal" (click)="$event.stopPropagation()">
+
+      <div class="mail-modal-header">
+        <div class="mail-modal-header-icon">📋</div>
+        <div class="mail-modal-header-info">
+          <span class="mail-modal-to-label">Historial de correos</span>
+          <span class="mail-modal-resident">{{ historyModal()!.contactName }} · {{ historyModal()!.email }}</span>
+        </div>
+        <button class="modal-close-btn" type="button" (click)="closeHistoryModal()">✕</button>
+      </div>
+
+      <div class="hist-modal-body">
+        @if (historyLoading()) {
+          <p class="hist-empty">Cargando historial...</p>
+        } @else if (historyItems().length === 0) {
+          <p class="hist-empty">Sin correos enviados a este contacto.</p>
+        } @else {
+          @for (item of historyItems(); track item.id) {
+            <div class="hist-item">
+              <div class="hist-item-top">
+                <span class="hist-subject">{{ item.subject }}</span>
+                <div class="hist-item-right">
+                  <span class="hist-status-chip"
+                    [class.hist-status--sent]="item.status === 'sent'"
+                    [class.hist-status--error]="item.status === 'error'"
+                    [class.hist-status--pending]="item.status === 'pending'">
+                    @if (item.status === 'sent') { Enviado }
+                    @else if (item.status === 'error') { Error }
+                    @else { Pendiente }
+                  </span>
+                  <button class="hist-btn-toggle" type="button" (click)="toggleHistoryItem(item)">
+                    {{ item.expanded ? 'Ocultar' : 'Ver contenido' }}
+                  </button>
+                  <button class="hist-btn-resend" type="button"
+                    [disabled]="item.resending"
+                    (click)="resendMail(item)">
+                    {{ item.resending ? '...' : 'Reenviar' }}
+                  </button>
+                </div>
+              </div>
+              @if (item.sentAt) {
+                <span class="hist-date">{{ item.sentAt | date:'dd MMM yyyy, h:mm a' }}</span>
+              }
+              @if (item.error) {
+                <span class="hist-error-msg">{{ item.error }}</span>
+              }
+              @if (item.expanded) {
+                <div class="hist-preview" [innerHTML]="item.html"></div>
+              }
+            </div>
+          }
+        }
+      </div>
+
+    </section>
+  </div>
+}
+
+<!-- Modal de correo directo -->
+@if (mailModal()) {
+  <div class="modal-backdrop" (click)="closeMailModal()">
+    <section class="mail-modal" (click)="$event.stopPropagation()">
+
+      <div class="mail-modal-header">
+        <div class="mail-modal-header-icon">✉</div>
+        <div class="mail-modal-header-info">
+          <span class="mail-modal-to-label">Para: <strong>{{ mailModal()!.contactName }}</strong></span>
+          <span class="mail-modal-resident">Residente: {{ mailModal()!.residentName }} · {{ mailModal()!.branchName }}</span>
+        </div>
+        <button class="modal-close-btn" type="button" (click)="closeMailModal()">✕</button>
+      </div>
+
+      <div class="mail-modal-to-row">
+        <span class="mail-chip-label">Destino</span>
+        <span class="mail-email-chip">{{ mailModal()!.toEmail }}</span>
+      </div>
+
+      <div class="mail-modal-body">
+        <div class="mail-field-group">
+          <label class="mail-field-label">Asunto</label>
+          <input class="mail-field-input" type="text" placeholder="Escribe el asunto del correo..."
+            [(ngModel)]="mailDraft.subject" />
+        </div>
+        <div class="mail-field-group">
+          <label class="mail-field-label">Mensaje</label>
+          <textarea class="mail-field-textarea" placeholder="Escribe tu mensaje aqui..."
+            [(ngModel)]="mailDraft.body" rows="7"></textarea>
+        </div>
+        <p class="mail-noreply-note">Este correo se enviara automaticamente. El destinatario no podra responder.</p>
+      </div>
+
+      <div class="mail-modal-footer">
+        <button class="btn-modal-cancel" type="button" (click)="closeMailModal()">Cancelar</button>
+        <button class="btn-send-mail" type="button"
+          [disabled]="sendingDirectMailKey() !== null || !mailDraft.subject.trim() || !mailDraft.body.trim()"
+          (click)="submitMailModal()">
+          @if (sendingDirectMailKey() !== null) { Enviando... }
+          @else { Enviar correo }
+        </button>
+      </div>
+
+    </section>
+  </div>
+}
+
+<!-- Modal de edicion -->
+@if (showEditModal()) {
+  @if (editDraft; as draft) {
+    <div class="modal-backdrop" (click)="closeEditModal()">
+      <section class="edit-modal" (click)="$event.stopPropagation()">
+
+        <div class="modal-head">
+          <div>
+            <span class="card-label">Editando contactos de</span>
+            <h3>{{ draft.residentName }}</h3>
+          </div>
+          <button class="modal-close-btn" type="button" (click)="closeEditModal()">✕</button>
+        </div>
+
+        <div class="edit-grid">
+
+          <!-- Tutor -->
+          <div class="edit-section">
+            <h4 class="edit-section-title">Tutor</h4>
+
+            <div class="edit-fields">
+              <label class="edit-field">
+                <span>Nombre</span>
+                <input type="text" name="tutorName" [(ngModel)]="draft.tutor.name" placeholder="Nombre completo" />
+              </label>
+              <label class="edit-field">
+                <span>Relacion</span>
+                <input type="text" name="tutorRelation" [(ngModel)]="draft.tutor.relation" placeholder="Ej. Hijo, Sobrina..." />
+              </label>
+              <label class="edit-field">
+                <span>Telefono</span>
+                <input type="tel" name="tutorPhone" [(ngModel)]="draft.tutor.phone" placeholder="81 0000 0000" />
+              </label>
+              <label class="edit-field">
+                <span>Email</span>
+                <input type="email" name="tutorEmail" [(ngModel)]="draft.tutor.email" placeholder="correo@ejemplo.com" />
+              </label>
+            </div>
+
+            <div class="edit-checks-group">
+              <span class="edit-sub-label">Permisos</span>
+              <label class="check-item"><input type="checkbox" name="tutorPerm1" [(ngModel)]="draft.tutor.permissions.viewInformation" /> Ver informacion</label>
+              <label class="check-item"><input type="checkbox" name="tutorPerm2" [(ngModel)]="draft.tutor.permissions.receiveAlerts" /> Recibir alertas</label>
+              <label class="check-item"><input type="checkbox" name="tutorPerm3" [(ngModel)]="draft.tutor.permissions.pay" /> Realizar pagos</label>
+            </div>
+
+            <div class="edit-checks-group">
+              <span class="edit-sub-label">Contactar por</span>
+              <label class="check-item"><input type="checkbox" name="tutorContact1" [(ngModel)]="draft.tutor.preferredContactMethod.phone" /> Telefono</label>
+              <label class="check-item"><input type="checkbox" name="tutorContact2" [(ngModel)]="draft.tutor.preferredContactMethod.email" /> Email</label>
+              <label class="check-item"><input type="checkbox" name="tutorContact3" [(ngModel)]="draft.tutor.preferredContactMethod.sms" /> SMS</label>
+            </div>
+          </div>
+
+          <!-- Emergencia -->
+          <div class="edit-section">
+            <h4 class="edit-section-title edit-section-title--emg">Contacto de emergencia</h4>
+
+            <div class="edit-fields">
+              <label class="edit-field">
+                <span>Nombre</span>
+                <input type="text" name="emgName" [(ngModel)]="draft.emergency.name" placeholder="Nombre completo" />
+              </label>
+              <label class="edit-field">
+                <span>Relacion</span>
+                <input type="text" name="emgRelation" [(ngModel)]="draft.emergency.relation" placeholder="Ej. Hijo, Sobrina..." />
+              </label>
+              <label class="edit-field">
+                <span>Telefono</span>
+                <input type="tel" name="emgPhone" [(ngModel)]="draft.emergency.phone" placeholder="81 0000 0000" />
+              </label>
+              <label class="edit-field">
+                <span>Email</span>
+                <input type="email" name="emgEmail" [(ngModel)]="draft.emergency.email" placeholder="correo@ejemplo.com" />
+              </label>
+            </div>
+
+            <div class="edit-checks-group">
+              <span class="edit-sub-label">Permisos</span>
+              <label class="check-item"><input type="checkbox" name="emgPerm1" [(ngModel)]="draft.emergency.permissions.viewInformation" /> Ver informacion</label>
+              <label class="check-item"><input type="checkbox" name="emgPerm2" [(ngModel)]="draft.emergency.permissions.receiveAlerts" /> Recibir alertas</label>
+              <label class="check-item"><input type="checkbox" name="emgPerm3" [(ngModel)]="draft.emergency.permissions.pay" /> Realizar pagos</label>
+            </div>
+
+            <div class="edit-checks-group">
+              <span class="edit-sub-label">Contactar por</span>
+              <label class="check-item"><input type="checkbox" name="emgContact1" [(ngModel)]="draft.emergency.preferredContactMethod.phone" /> Telefono</label>
+              <label class="check-item"><input type="checkbox" name="emgContact2" [(ngModel)]="draft.emergency.preferredContactMethod.email" /> Email</label>
+              <label class="check-item"><input type="checkbox" name="emgContact3" [(ngModel)]="draft.emergency.preferredContactMethod.sms" /> SMS</label>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-cancel" type="button" (click)="closeEditModal()">Cancelar</button>
+          <button class="btn-save" type="button" [disabled]="savingEdit()" (click)="saveEdit()">
+            {{ savingEdit() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+
+      </section>
+    </div>
+  }
+}

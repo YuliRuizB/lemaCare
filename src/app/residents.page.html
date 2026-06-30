@@ -1,0 +1,2695 @@
+<main class="residents-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/lema-care-logo.png" alt="Lema Care" />
+      <div>
+        <p class="sidebar-kicker">Lema Care</p>
+        <strong>Sistema del Adulto Mayor</strong>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Menu principal">
+      @for (item of menuItems; track item.label; let index = $index) {
+        @if (item.path) {
+          <a class="nav-item" [class.active]="item.label === 'Residentes'" [routerLink]="item.path">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        } @else {
+          <button class="nav-item" type="button">
+            <span class="nav-icon">{{ item.label.charAt(0) }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        }
+      }
+    </nav>
+
+    <button class="logout-button" type="button" (click)="logout()">Cerrar sesion</button>
+  </aside>
+
+  <section class="residents-content">
+    <header class="topbar">
+      <div class="topbar-copy">
+        <p class="topbar-kicker">Modulo asistencial</p>
+        <h1>Residentes</h1>
+        <p class="topbar-text">
+          Listado general con ficha completa, historial, familiares asignados y estado actual de cada residente.
+        </p>
+      </div>
+
+      <div class="topbar-actions">
+        <article class="clock-card">
+          <span class="clock-label">Reloj del sistema</span>
+          <span class="profile-date">{{ clock.now() | date:"EEEE, d 'de' MMMM y":'':'es-MX' }}</span>
+          <strong class="profile-time">{{ clock.now() | date:'hh:mm a':'':'es-MX' | uppercase }}</strong>
+          <span class="profile-shift">Turno Actual: {{ clock.currentShift() }}</span>
+        </article>
+
+        <article class="profile-card">
+          <span class="profile-role">{{ profile()?.roleName || 'Administrador' }}</span>
+          <strong>{{ profile()?.name || user()?.displayName || 'Sin nombre' }}</strong>
+          <small>{{ profile()?.customerName || 'Unidad no definida' }}</small>
+        </article>
+      </div>
+    </header>
+
+    <section class="residents-panel">
+
+      <!-- Barra unificada: título + tabs principales + sede -->
+      <div class="panel-bar">
+        <div class="panel-bar-title">
+          <p class="panel-kicker">Residentes</p>
+        </div>
+        <div class="subnav">
+          @for (tab of tabs; track tab) {
+            <button class="subnav-item" type="button" [class.active]="selectedTab() === tab" (click)="selectTab(tab)">
+              {{ tab }}
+            </button>
+          }
+        </div>
+        <label class="branch-filter branch-filter--compact">
+          <select
+            name="residentBranchFilter"
+            [ngModel]="selectedBranchFilter()"
+            (ngModelChange)="changeBranchFilter($event)"
+            [disabled]="branchOptions().length === 0"
+          >
+            <option [ngValue]="allBranchesValue">Todas las sedes</option>
+            @for (branch of branchOptions(); track branch.id) {
+              <option [ngValue]="branch.id">{{ branch.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (selectedTab() === 'Alta de Residente') {
+        <form class="admission-form" #admissionForm="ngForm" (ngSubmit)="saveAdmission()">
+
+          <!-- Barra de tabs del formulario + estado de edicion -->
+          <div class="admission-bar">
+            <div class="admission-bar-top">
+              <div class="admission-bar-status">
+                @if (editingResidentId()) {
+                  <span class="admission-status-dot admission-status-dot--edit"></span>
+                  <span class="admission-status-label">Editando expediente</span>
+                  @if (admissionDraft.personalData.fullName.trim()) {
+                    <span class="admission-status-name">{{ admissionDraft.personalData.fullName }}</span>
+                  }
+                } @else {
+                  <span class="admission-status-dot admission-status-dot--new"></span>
+                  <span class="admission-status-label">Alta nueva</span>
+                }
+              </div>
+              @if (editingResidentId()) {
+                <button class="admission-cancel-btn" type="button" (click)="cancelResidentEdit()">Cancelar edición</button>
+              }
+            </div>
+            <div class="form-tabs" aria-label="Secciones del alta de residente">
+              @for (tab of admissionFormTabs; track tab) {
+                <button class="form-tab" type="button" [class.active]="selectedAdmissionFormTab() === tab" (click)="selectAdmissionFormTab(tab)">
+                  {{ tab }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (selectedAdmissionFormTab() === 'Datos') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">1. Datos del residente</span>
+              <h3>Identificacion inicial</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field wide">
+                <span>Nombre completo</span>
+                <input name="fullName" type="text" required [(ngModel)]="admissionDraft.personalData.fullName" />
+              </label>
+              <label class="field">
+                <span>Edad</span>
+                <input name="age" type="number" min="0" required [(ngModel)]="admissionDraft.personalData.age" />
+              </label>
+              <label class="field">
+                <span>Fecha de nacimiento</span>
+                <input name="birthDate" type="date" required [(ngModel)]="admissionDraft.personalData.birthDate" />
+              </label>
+              <label class="field">
+                <span>Genero</span>
+                <select name="gender" required [(ngModel)]="admissionDraft.personalData.gender">
+                  @for (option of genderOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Estado civil</span>
+                <select name="maritalStatus" required [(ngModel)]="admissionDraft.personalData.maritalStatus">
+                  @for (option of maritalStatusOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>CURP opcional</span>
+                <input name="curp" type="text" [(ngModel)]="admissionDraft.personalData.curp" />
+              </label>
+              <label class="field wide">
+                <span>Direccion</span>
+                <input name="residentAddress" type="text" placeholder="Calle, numero y referencias" required [(ngModel)]="admissionDraft.personalData.address" />
+              </label>
+              <label class="field">
+                <span>Colonia</span>
+                <input name="residentNeighborhood" type="text" required [(ngModel)]="admissionDraft.personalData.neighborhood" />
+              </label>
+              <label class="field">
+                <span>Municipio</span>
+                <input name="residentMunicipality" type="text" required [(ngModel)]="admissionDraft.personalData.municipality" />
+              </label>
+              <label class="field">
+                <span>Estado</span>
+                <input name="residentState" type="text" required [(ngModel)]="admissionDraft.personalData.state" />
+              </label>
+              <label class="field">
+                <span>Fecha de ingreso</span>
+                <input name="admissionDate" type="date" required [(ngModel)]="admissionDraft.personalData.admissionDate" />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select name="residentStatusTab" [(ngModel)]="admissionDraft.operationalConfig.residentStatusTab">
+                  @for (status of residentStatusOptions; track status) {
+                    <option [ngValue]="status">{{ status }}</option>
+                  }
+                </select>
+              </label>
+              <label class="photo-upload-card wide">
+                <input type="file" accept="image/*" (change)="uploadResidentPhoto($event)" />
+                <span class="upload-title">Subir foto del residente</span>
+                <strong>{{ admissionDraft.personalData.photoFileName || 'Sin foto seleccionada' }}</strong>
+                <small>Formatos sugeridos: JPG, PNG o WEBP.</small>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Medica') {
+          <section class="form-section critical-section">
+            <div class="form-section-head">
+              <span class="card-label">2. Informacion medica critica</span>
+              <h3>Base clinica del expediente</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Medico tratante</span>
+                <input
+                  name="treatingDoctor"
+                  type="text"
+                  placeholder="Nombre del medico tratante"
+                  [(ngModel)]="admissionDraft.medicalInfo.treatingDoctor"
+                />
+              </label>
+              <label class="field">
+                <span>Especialidad medica</span>
+                <input
+                  name="treatingDoctorSpecialty"
+                  type="text"
+                  placeholder="Ej. geriatria, medicina interna"
+                  [(ngModel)]="admissionDraft.medicalInfo.treatingDoctorSpecialty"
+                />
+              </label>
+              <label class="field">
+                <span>Telefono medico tratante</span>
+                <input
+                  name="treatingDoctorPhone"
+                  type="text"
+                  placeholder="Telefono de contacto"
+                  [(ngModel)]="admissionDraft.medicalInfo.treatingDoctorPhone"
+                />
+              </label>
+              <label class="field">
+                <span>Proveedor seguro medico</span>
+                <input name="insuranceProvider" type="text" placeholder="Aseguradora o institucion" [(ngModel)]="admissionDraft.medicalInfo.insuranceProvider" />
+              </label>
+              <label class="field">
+                <span>Numero seguro medico</span>
+                <input name="insurancePolicyNumber" type="text" [(ngModel)]="admissionDraft.medicalInfo.insurancePolicyNumber" />
+              </label>
+              <label class="field checkbox-field compact-checkbox-field">
+                <input
+                  name="hasAmbulanceInsurance"
+                  type="checkbox"
+                  [ngModel]="admissionDraft.medicalInfo.hasAmbulanceInsurance"
+                  (ngModelChange)="toggleAmbulanceInsurance($event)"
+                />
+                <span>Cuenta con seguro de ambulancia</span>
+              </label>
+              <label class="field">
+                <span>Proveedor seguro ambulancia</span>
+                <input
+                  name="ambulanceInsuranceProvider"
+                  type="text"
+                  placeholder="Proveedor de ambulancia"
+                  [disabled]="!admissionDraft.medicalInfo.hasAmbulanceInsurance"
+                  [(ngModel)]="admissionDraft.medicalInfo.ambulanceInsuranceProvider"
+                />
+              </label>
+              <label class="field">
+                <span>Numero seguro ambulancia</span>
+                <input
+                  name="ambulanceInsuranceNumber"
+                  type="text"
+                  [disabled]="!admissionDraft.medicalInfo.hasAmbulanceInsurance"
+                  [(ngModel)]="admissionDraft.medicalInfo.ambulanceInsuranceNumber"
+                />
+              </label>
+              <label class="field wide">
+                <span class="card-label">Historial Medico</span>  
+                 <label class="field wide">
+                <span>Enfermedades cronicas</span>
+                <textarea name="chronicDiseases" rows="3" [(ngModel)]="admissionDraft.medicalInfo.chronicDiseases"></textarea>
+              </label>             
+              </label>
+                <label class="field wide">
+                <span>Diagnosticos principales</span>
+                <textarea name="mainDiagnoses" rows="3" [(ngModel)]="admissionDraft.medicalInfo.mainDiagnoses"></textarea>
+              </label>
+              <label class="field wide">
+                <span>Alergias</span>
+                <textarea
+                  name="allergies"
+                  rows="2"
+                  placeholder="Ej. penicilina, aspirina, latex"
+                  [(ngModel)]="admissionDraft.medicalInfo.allergies"
+                ></textarea>
+              </label>
+              <label class="field wide">
+                <span>Cirugias anteriores</span>
+                <textarea
+                  name="previousSurgeries"
+                  rows="3"
+                  placeholder="Cirugias, procedimientos o intervenciones previas"
+                  [(ngModel)]="admissionDraft.medicalInfo.previousSurgeries"
+                ></textarea>
+              </label>
+              <label class="field wide">
+                <span>Hospitalizaciones</span>
+                <textarea
+                  name="hospitalizations"
+                  rows="3"
+                  placeholder="Ingresos hospitalarios previos y motivos"
+                  [(ngModel)]="admissionDraft.medicalInfo.hospitalizations"
+                ></textarea>
+              </label>
+              <label class="field wide">
+                <span>Restricciones medicas</span>
+                <textarea name="medicalRestrictions" rows="3" [(ngModel)]="admissionDraft.medicalInfo.medicalRestrictions"></textarea>
+              </label>
+              <label class="field wide">
+                <span>Historial medico general</span>
+                <textarea
+                  name="medicalHistory"
+                  rows="3"
+                  placeholder="Antecedentes medicos relevantes de la vida del residente"
+                  [(ngModel)]="admissionDraft.medicalInfo.medicalHistory"
+                ></textarea>
+              </label>
+              <label class="field wide">
+                <span>Medicacion actual (resumen)</span>
+                <textarea
+                  name="currentMedication"
+                  rows="2"
+                  placeholder="Descripcion breve de medicamentos que ya toma al ingresar"
+                  [(ngModel)]="admissionDraft.medicalInfo.currentMedication"
+                ></textarea>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Funcional') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">3. Estado funcional</span>
+              <h3>Movilidad, cognicion y riesgos</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Movilidad</span>
+                <select name="mobility" [(ngModel)]="admissionDraft.functionalStatus.mobility">
+                  <option value="">Selecciona movilidad</option>
+                  @for (option of mobilityOptions; track option) {
+                    @if (option) {
+                      <option [ngValue]="option">{{ option }}</option>
+                    }
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Estado cognitivo</span>
+                <select name="cognitiveStatus" [(ngModel)]="admissionDraft.functionalStatus.cognitiveStatus">
+                  <option value="">Selecciona estado cognitivo</option>
+                  @for (option of cognitiveOptions; track option) {
+                    @if (option) {
+                      <option [ngValue]="option">{{ option }}</option>
+                    }
+                  }
+                </select>
+              </label>
+              <div class="field wide check-group risk-check-group">
+                <span>Riesgos</span>
+                <div class="risk-check-grid">
+                  <label><input name="riskFalls" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.falls" /> Caidas</label>
+                  <label><input name="riskDisorientation" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.disorientation" /> Desorientacion</label>
+                  <label><input name="riskAggressiveness" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.aggressiveness" /> Agresividad</label>
+                  <label><input name="riskWandering" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.wandering" /> Deambulacion errante</label>
+                  <label><input name="riskPressureUlcers" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.pressureUlcers" /> Ulceras por presion</label>
+                  <label><input name="riskChoking" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.choking" /> Atragantamiento</label>
+                  <label><input name="riskDehydration" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.dehydration" /> Deshidratacion</label>
+                  <label><input name="riskMalnutrition" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.malnutrition" /> Desnutricion</label>
+                  <label><input name="riskMedicationNonAdherence" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.medicationNonAdherence" /> Omision de medicacion</label>
+                  <label><input name="riskInfection" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.infection" /> Infecciones</label>
+                  <label><input name="riskDepression" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.depression" /> Depresion</label>
+                  <label><input name="riskSelfHarm" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.selfHarm" /> Autolesion</label>
+                  <label><input name="riskOther" type="checkbox" [(ngModel)]="admissionDraft.functionalStatus.risks.other" /> Otro</label>
+                </div>
+                @if (admissionDraft.functionalStatus.risks.other) {
+                  <input
+                    class="risk-other-input"
+                    name="riskOtherDetail"
+                    type="text"
+                    placeholder="Describe otro riesgo"
+                    [(ngModel)]="admissionDraft.functionalStatus.risks.otherDetail"
+                  />
+                }
+              </div>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Nutricion') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">4. Nutricion</span>
+              <h3>Tipo de alimentacion y dieta</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Tipo de alimentacion</span>
+                <select name="diet" [(ngModel)]="admissionDraft.careRoutine.diet">
+                  <option value="">Selecciona tipo de alimentacion</option>
+                  @for (option of dietOptions; track option) {
+                    @if (option) {
+                      <option [ngValue]="option">{{ option }}</option>
+                    }
+                  }
+                </select>
+              </label>             
+              <label class="field checkbox-field compact-checkbox-field">
+                <input name="feedingAssistance" type="checkbox" [(ngModel)]="admissionDraft.careRoutine.feedingAssistance" />
+                <span>Asistencia en alimentacion</span>
+              </label>
+              <label class="field wide">
+                <span>Restricciones de dieta</span>
+                <textarea
+                  name="dietaryRestrictions"
+                  rows="3"
+                  placeholder="Ej. bajo sodio, sin azucar, sin lactosa"
+                  [(ngModel)]="admissionDraft.careRoutine.dietaryRestrictions"
+                ></textarea>
+              </label>
+              <label class="field wide">
+                <span>Dietas especiales</span>
+                <textarea
+                  name="specialDietNotes"
+                  rows="3"
+                  placeholder="Indicaciones especiales o dieta personalizada"
+                  [(ngModel)]="admissionDraft.careRoutine.specialDietNotes"
+                ></textarea>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Medicacion') {
+          <section class="form-section">
+            <div class="form-section-head inline-head">
+              <div>
+                <span class="card-label">5. Plan de medicacion</span>
+                <h3>Recetas y tratamientos</h3>
+              </div>
+              <button class="ghost-button" type="button" (click)="addPrescription()">+ Nueva receta</button>
+            </div>
+
+            <div class="prescription-list">
+              @for (prescription of admissionDraft.prescriptions; track prescription.id; let pi = $index) {
+                <div class="prescription-group">
+
+                  <!-- Encabezado receta -->
+                  <div class="prescription-group-header">
+                    <div class="prescription-group-header-left">
+                      <span class="card-label">Receta {{ pi + 1 }}</span>
+                      <input
+                        type="text"
+                        class="prescription-title-input"
+                        [name]="'treatmentName' + pi"
+                        [(ngModel)]="prescription.treatmentName"
+                        placeholder="Tratamiento / diagnóstico (ej. Diabetes tipo 2)..."
+                      />
+                    </div>
+                    @if (admissionDraft.prescriptions.length > 1) {
+                      <button class="remove-button" type="button" (click)="removePrescription(prescription.id)">Eliminar receta</button>
+                    }
+                  </div>
+
+                  <!-- Info clínica + documento -->
+                  <div class="prescription-group-meta form-grid">
+                    <label class="field wide">
+                      <span>Información clínica del tratamiento</span>
+                      <textarea
+                        [name]="'conditionInfo' + pi"
+                        rows="2"
+                        [(ngModel)]="prescription.conditionInfo"
+                        placeholder="Diagnóstico, indicaciones médicas, notas del tratamiento..."
+                      ></textarea>
+                    </label>
+                    <label class="field">
+                      <span>Receta médica (PDF / imagen)</span>
+                      <input
+                        [name]="'prescriptionDoc' + pi"
+                        type="file"
+                        accept=".pdf,image/*"
+                        (change)="uploadPrescriptionDoc(prescription.id, $event)"
+                      />
+                      @if (prescription.prescriptionUrl) {
+                        <a [href]="prescription.prescriptionUrl" target="_blank" rel="noopener" class="prescription-doc-link">
+                          {{ prescription.prescriptionFileName || 'Ver receta' }}
+                        </a>
+                      } @else {
+                        <small>{{ prescription.prescriptionFileName || 'Sin documento cargado' }}</small>
+                      }
+                    </label>
+                  </div>
+
+                  <!-- Medicamentos de esta receta -->
+                  <div class="prescription-medications">
+                    <span class="prescription-medications-label">Medicamentos de esta receta</span>
+                    <div class="medication-list">
+                      @for (item of getMedicationsWithIndexForPrescription(prescription.id); track item.globalIndex; let mi = $index) {
+                        <article class="medication-card">
+                          <div class="medication-head">
+                            <strong>Medicamento {{ mi + 1 }}</strong>
+                            <button class="remove-button" type="button" (click)="removeMedicationFromPrescription(item.globalIndex, prescription.id)">Quitar</button>
+                          </div>
+                          <div class="form-grid medication-grid">
+                            <label class="field">
+                              <span>Nombre</span>
+                              <input [name]="'medicationName' + item.globalIndex" type="text" [(ngModel)]="item.medication.medicationName" />
+                            </label>
+                            <label class="field">
+                              <span>Status</span>
+                              <select [name]="'medicationStatus' + item.globalIndex" [(ngModel)]="item.medication.medicationStatus">
+                                <option value="">Selecciona status</option>
+                                @for (option of medicationStatusOptions; track option) {
+                                  <option [ngValue]="option">{{ option }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Tipo de dosis</span>
+                              <select [name]="'doseType' + item.globalIndex" [(ngModel)]="item.medication.doseType">
+                                <option value="">Selecciona tipo</option>
+                                @for (option of medicationDoseTypeOptions; track option) {
+                                  <option [ngValue]="option">{{ option }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Cantidad</span>
+                              <input [name]="'quantity' + item.globalIndex" type="text" placeholder="Ej. 1, 2, 5 ml" [(ngModel)]="item.medication.quantity" />
+                            </label>
+                            <label class="field">
+                              <span>Gramaje</span>
+                              <input [name]="'strength' + item.globalIndex" type="text" placeholder="Ej. 500 mg" [(ngModel)]="item.medication.strength" />
+                            </label>
+                            <label class="field">
+                              <span>Via</span>
+                              <select [name]="'route' + item.globalIndex" [(ngModel)]="item.medication.route">
+                                @for (option of medicationRouteOptions; track option) {
+                                  <option [ngValue]="option">{{ option }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Frecuencia</span>
+                              <select [name]="'frequency' + item.globalIndex" [ngModel]="item.medication.frequency" (ngModelChange)="updateMedicationFrequency(item.globalIndex, $event)">
+                                <option value="">Selecciona frecuencia</option>
+                                @for (option of medicationFrequencyOptions; track option) {
+                                  <option [ngValue]="option">{{ option }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Duración</span>
+                              <select [name]="'durationDays' + item.globalIndex" [ngModel]="item.medication.durationDays" (ngModelChange)="updateMedicationDuration(item.globalIndex, $event)">
+                                <option [ngValue]="null">Sin definir</option>
+                                @for (option of medicationDurationDayOptions; track option) {
+                                  <option [ngValue]="option">{{ option }} día{{ option === 1 ? '' : 's' }}</option>
+                                }
+                              </select>
+                            </label>
+                            <label class="field">
+                              <span>Última aplicación — fecha</span>
+                              <input
+                                [name]="'lastAppliedDate' + item.globalIndex"
+                                type="date"
+                                [ngModel]="getMedicationDatePart(item.medication)"
+                                (ngModelChange)="updateMedicationDate(item.globalIndex, $event)"
+                              />
+                            </label>
+                            <label class="field">
+                              <span>Última aplicación — hora</span>
+                              <input
+                                [name]="'lastAppliedTime' + item.globalIndex"
+                                type="time"
+                                [ngModel]="getMedicationTimePart(item.medication)"
+                                (ngModelChange)="updateMedicationTime(item.globalIndex, $event)"
+                              />
+                            </label>
+                            <label class="field">
+                              <span>Siguiente aplicación</span>
+                              <input
+                                [name]="'nextApplicationAt' + item.globalIndex"
+                                type="datetime-local"
+                                [value]="item.medication.nextApplicationAt || ''"
+                                placeholder="Auto-calculado"
+                                readonly
+                              />
+                            </label>
+                            <label class="field checkbox-field compact-checkbox-field">
+                              <input
+                                [name]="'indefinite' + item.globalIndex"
+                                type="checkbox"
+                                [disabled]="item.medication.frequency === '1 sola vez'"
+                                [ngModel]="item.medication.indefinite"
+                                (ngModelChange)="toggleMedicationIndefinite(item.globalIndex, $event)"
+                              />
+                              <span>Indefinido</span>
+                            </label>
+                            <label class="field wide">
+                              <span>Observaciones</span>
+                              <textarea [name]="'observations' + item.globalIndex" rows="2" [(ngModel)]="item.medication.observations"></textarea>
+                            </label>
+                          </div>
+                        </article>
+                      }
+                    </div>
+                    <button type="button" class="ghost-button ghost-button--sm" (click)="addMedicationToPrescription(prescription.id)">
+                      + Agregar medicamento
+                    </button>
+                  </div>
+
+                  <!-- Botón de programar receta -->
+                  @if (hasPrescriptionSchedulable(prescription.id)) {
+                    <div class="prescription-schedule-row">
+                      <button type="button" class="ghost-button" (click)="schedulePrescription(prescription.id)">
+                        Programar dosis de esta receta
+                      </button>
+                    </div>
+                  }
+
+                </div>
+              }
+            </div>
+
+            @if (hasMedicationSummaryRows()) {
+              <div class="medication-summary-table">
+                <div class="medication-summary-head">
+                  <span>Medicamento</span>
+                  <span>Status</span>
+                  <span>Tipo dosis</span>
+                  <span>Cantidad</span>
+                  <span>Gramaje</span>
+                  <span>Frecuencia</span>
+                  <span>Vence</span>
+                  <span>Receta</span>
+                  <span>Programacion</span>
+                </div>
+
+                @for (medication of admissionDraft.medicationPlan; track medication.medicationName + $index; let index = $index) {
+                  @if (medication.medicationName.trim()) {
+                    <div class="medication-summary-row">
+                      <strong>{{ medication.medicationName }}</strong>
+                      <span>{{ displayResidentText(medication.medicationStatus) }}</span>
+                      <span>{{ displayResidentText(medication.doseType) }}</span>
+                      <span>{{ displayResidentText(medication.quantity) }}</span>
+                      <span>{{ displayResidentText(medication.strength) }}</span>
+                      <span>{{ displayResidentText(medication.frequency) }}</span>
+                      @if (medication.indefinite) {
+                        <span class="med-expiry med-expiry--indefinite">Indefinido</span>
+                      } @else if (getMedicationExpiryStatus(medication.endDate, medication.indefinite) === 'expired') {
+                        <span class="med-expiry med-expiry--expired">Vencido {{ medication.endDate }}</span>
+                      } @else if (getMedicationExpiryStatus(medication.endDate, medication.indefinite) === 'soon') {
+                        <span class="med-expiry med-expiry--soon">Vence {{ medication.endDate }}</span>
+                      } @else if (getMedicationExpiryStatus(medication.endDate, medication.indefinite) === 'ok') {
+                        <span class="med-expiry med-expiry--ok">{{ medication.endDate }}</span>
+                      } @else {
+                        <span>—</span>
+                      }
+                      @if (medication.prescriptionSupportUrl) {
+                        <a [href]="medication.prescriptionSupportUrl" target="_blank" rel="noopener">
+                          {{ medication.prescriptionSupportFileName || 'Ver receta' }}
+                        </a>
+                      } @else {
+                        <span>Sin receta</span>
+                      }
+                      <button
+                        class="ghost-button detail-link-button"
+                        [class.pending]="isMedicationProgrammable(medication) && !isMedicationScheduled(medication)"
+                        [class.scheduled]="isMedicationScheduled(medication)"
+                        [disabled]="!isMedicationProgrammable(medication) && !isMedicationScheduled(medication)"
+                        type="button"
+                        (click)="scheduleMedication(index)"
+                      >
+                        {{
+                          isMedicationScheduled(medication)
+                            ? 'Programado'
+                            : !isMedicationProgrammable(medication)
+                              ? 'No programable'
+                              : 'Programar'
+                        }}
+                      </button>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Contacto') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">6. Contactos</span>
+              <h3>Tutor y emergencia</h3>
+            </div>
+
+            <div class="contact-cards-grid">
+              <article class="contact-card">
+                <div class="contact-card-head">
+                  <span class="card-label">Tutor</span>
+                  <button class="inline-link-button" type="button" (click)="copyTutorToEmergency()">Tutor y emergencia son iguales</button>
+                </div>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Nombre</span>
+                    <input name="tutorName" type="text" [(ngModel)]="admissionDraft.tutor.name" />
+                  </label>
+                  <label class="field">
+                    <span>Telefono</span>
+                    <input name="tutorPhone" type="tel" [(ngModel)]="admissionDraft.tutor.phone" />
+                  </label>
+                  <label class="field">
+                    <span>Relacion</span>
+                    <input name="tutorRelation" type="text" [(ngModel)]="admissionDraft.tutor.relation" />
+                  </label>
+                  <label class="field wide">
+                    <span>Correo</span>
+                    <input name="tutorEmail" type="email" [(ngModel)]="admissionDraft.tutor.email" />
+                  </label>               
+                </div>
+              </article>
+
+              <article class="contact-card">
+                <span class="card-label">Emergencia</span>
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Nombre</span>
+                    <input name="emergencyName" type="text" [(ngModel)]="admissionDraft.emergencyContact.name" />
+                  </label>
+                  <label class="field">
+                    <span>Telefono</span>
+                    <input name="emergencyPhone" type="tel" [(ngModel)]="admissionDraft.emergencyContact.phone" />
+                  </label>
+                  <label class="field">
+                    <span>Relacion</span>
+                    <input name="emergencyRelation" type="text" [(ngModel)]="admissionDraft.emergencyContact.relation" />
+                  </label>
+                  <label class="field wide">
+                    <span>Correo</span>
+                    <input name="emergencyEmail" type="email" [(ngModel)]="admissionDraft.emergencyContact.email" />
+                  </label>                 
+                </div>
+              </article>
+            </div>
+
+            <div class="form-grid contact-alerts-grid">
+              <div class="field wide check-group compact-check-group">
+                <span>Activar alertas especificas</span>
+                <label><input name="alertMedication" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableMedicationAlerts" /> Medicacion</label>
+                <label><input name="alertMeal" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableMealAlerts" /> Comida</label>
+                <label><input name="alertSleep" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableSleepAlerts" /> Dormir</label>
+                <label><input name="alertAccident" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableAccidentAlerts" /> Accidente</label>
+                <label><input name="alertIncident" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableIncidentAlerts" /> Incidente</label>
+                <label><input name="alertFalls" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableFallAlerts" /> Caidas</label>
+                <label><input name="alertDisorientation" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enableDisorientationAlerts" /> Desorientacion</label>
+                <label><input name="alertPayment" type="checkbox" [(ngModel)]="admissionDraft.operationalConfig.enablePaymentAlerts" /> Pagos</label>
+              </div>
+            </div>
+          </section>
+          }
+
+
+          @if (selectedAdmissionFormTab() === 'Documentos') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">8. Documentos</span>
+              <h3>Expediente inicial</h3>
+            </div>
+
+            <div class="document-checks">
+              <label><input name="docIdentification" type="checkbox" [(ngModel)]="admissionDraft.documents.identification" /> Identificacion</label>
+              <label><input name="docContract" type="checkbox" [(ngModel)]="admissionDraft.documents.contract" /> Contrato</label>
+              <label><input name="docConsent" type="checkbox" [(ngModel)]="admissionDraft.documents.consent" /> Consentimiento</label>
+              <label><input name="docMedicalPrescriptions" type="checkbox" [(ngModel)]="admissionDraft.documents.medicalPrescriptions" /> Recetas medicas</label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Pertenencias') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">9. Pertenencias y Suministros</span>
+              <h3>Inventario de ingreso</h3>
+            </div>
+
+            <div class="inventory-columns">
+
+              <!-- PERTENENCIAS -->
+              <div class="inventory-block">
+                <div class="inventory-block-head">
+                  <span class="inventory-block-title">Pertenencias</span>
+                  <small>Objetos personales con los que llega el residente</small>
+                </div>
+
+                @if (admissionDraft.belongingsAndSupplies.belongings.length) {
+                <ul class="inventory-list">
+                  @for (item of admissionDraft.belongingsAndSupplies.belongings; track item.id; let i = $index) {
+                  <li class="inventory-item" [class.inventory-item--covered]="item.covered">
+                    <button
+                      type="button"
+                      class="inventory-check"
+                      [class.inventory-check--on]="item.covered"
+                      (click)="toggleBelonging(i)"
+                      [title]="item.covered ? 'Marcar como pendiente' : 'Marcar como entregado'"
+                    >
+                      @if (item.covered) { ✓ } @else { ○ }
+                    </button>
+                    <span class="inventory-item-name">{{ item.name }}</span>
+                    <button type="button" class="inventory-remove" (click)="removeBelonging(i)" title="Eliminar">✕</button>
+                  </li>
+                  }
+                </ul>
+                } @else {
+                <p class="inventory-empty">Sin pertenencias registradas.</p>
+                }
+
+                <div class="inventory-add-row">
+                  <input
+                    class="inventory-add-input"
+                    type="text"
+                    placeholder="Agregar pertenencia..."
+                    [ngModel]="newBelongingName()"
+                    (ngModelChange)="newBelongingName.set($event)"
+                    (keydown.enter)="addBelonging(); $event.preventDefault()"
+                  />
+                  <button type="button" class="inventory-add-btn" (click)="addBelonging()">Agregar</button>
+                </div>
+              </div>
+
+              <div class="inventory-divider"></div>
+
+              <!-- SUMINISTROS -->
+              <div class="inventory-block">
+                <div class="inventory-block-head">
+                  <span class="inventory-block-title">Suministros</span>
+                  <small>Insumos requeridos para la estancia (pañales, sabanas, papel, etc.)</small>
+                </div>
+
+                <div class="supply-suggestions">
+                  @for (suggestion of ['Pañales', 'Sabanas', 'Papel higienico', 'Toallitas humedas', 'Protectores de cama', 'Jabon', 'Shampoo', 'Crema hidratante']; track suggestion) {
+                  <button
+                    type="button"
+                    class="supply-chip"
+                    (click)="newSupplyName.set(suggestion); addSupply()"
+                  >+ {{ suggestion }}</button>
+                  }
+                </div>
+
+                @if (admissionDraft.belongingsAndSupplies.supplies.length) {
+                <ul class="inventory-list">
+                  @for (item of admissionDraft.belongingsAndSupplies.supplies; track item.id; let i = $index) {
+                  <li class="inventory-item" [class.inventory-item--covered]="item.covered">
+                    <button
+                      type="button"
+                      class="inventory-check"
+                      [class.inventory-check--on]="item.covered"
+                      (click)="toggleSupply(i)"
+                      [title]="item.covered ? 'Marcar como pendiente' : 'Marcar como cubierto'"
+                    >
+                      @if (item.covered) { ✓ } @else { ○ }
+                    </button>
+                    <span class="inventory-item-name">{{ item.name }}</span>
+                    <button type="button" class="inventory-remove" (click)="removeSupply(i)" title="Eliminar">✕</button>
+                  </li>
+                  }
+                </ul>
+                } @else {
+                <p class="inventory-empty">Sin suministros registrados.</p>
+                }
+
+                <div class="inventory-add-row">
+                  <input
+                    class="inventory-add-input"
+                    type="text"
+                    placeholder="Agregar suministro..."
+                    [ngModel]="newSupplyName()"
+                    (ngModelChange)="newSupplyName.set($event)"
+                    (keydown.enter)="addSupply(); $event.preventDefault()"
+                  />
+                  <button type="button" class="inventory-add-btn" (click)="addSupply()">Agregar</button>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="form-grid" style="margin-top: 20px;">
+              <label class="field wide">
+                <span>Notas generales de inventario</span>
+                <textarea name="inventoryNotes" rows="2" [(ngModel)]="admissionDraft.belongingsAndSupplies.generalNotes" placeholder="Observaciones sobre el estado de los objetos, acuerdos con la familia, etc."></textarea>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Asignacion') {
+          <section class="form-section operations-section">
+            <div class="form-section-head">
+              <span class="card-label">3. Asignacion</span>
+              <h3>Responsable operativo y seguimiento</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Sede</span>
+                <select
+                  name="residentBranch"
+                  [ngModel]="admissionDraft.operationalConfig.branchId"
+                  (ngModelChange)="selectResidentBranch($event)"
+                >
+                  <option value="">Selecciona sede</option>
+                  @for (branch of branchOptions(); track branch.id) {
+                    <option [ngValue]="branch.id">{{ branch.name }}</option>
+                  }
+                </select>
+              </label>
+              <div class="assignment-summary">
+                <span class="mini-label">Disponibilidad</span>
+                <strong>{{ admissionDraft.operationalConfig.branchId ? getSelectedBranchAvailability() : 0 }}</strong>
+                <small>espacios disponibles</small>
+              </div>
+              <label class="field">
+                <span>Habitacion disponible</span>
+                <select
+                  name="residentRoom"
+                  [ngModel]="admissionDraft.operationalConfig.roomId"
+                  (ngModelChange)="selectResidentRoom($event)"
+                  [disabled]="loadingRooms() || !admissionDraft.operationalConfig.branchId"
+                >
+                  <option value="">
+                    {{ loadingRooms() ? 'Cargando habitaciones...' : admissionDraft.operationalConfig.branchId && roomOptions().length === 0 ? 'Sin habitaciones disponibles' : 'Selecciona habitacion' }}
+                  </option>
+                  @for (room of roomOptions(); track room.id) {
+                    <option [ngValue]="room.id">{{ room.name }} · {{ room.capacity === 1 ? 'Privada' : 'Compartida' }}</option>
+                  }
+                </select>
+              </label>
+              <div class="assignment-summary room-detail-summary">
+                <span class="mini-label">Habitacion</span>
+                @if (getSelectedRoom(); as room) {
+                  <strong>{{ room.name }} · {{ room.capacity === 1 ? 'Privada' : 'Compartida' }}</strong>
+                  <div class="room-feature-list">
+                    <span>{{ room.floor || 'Piso no definido' }}</span>
+                    <span>{{ room.hasWindows ? 'Con ventanas' : 'Sin ventanas' }}</span>
+                    <span>{{ room.hasDresser ? 'Con buro/cajonera' : 'Sin buro/cajonera' }}</span>
+                    <span>{{ room.hasPrivateBathroom ? 'Baño propio' : 'Baño compartido' }}</span>
+                    <span>{{ room.capacity }} {{ room.capacity === 1 ? 'cama' : 'camas' }}</span>
+                  </div>
+                } @else {
+                  <strong>Pendiente</strong>
+                  <small>Selecciona habitacion para ver sus datos</small>
+                }
+              </div>
+              <label class="field">
+                <span>Nivel de prioridad</span>
+                <select name="priorityLevel" [(ngModel)]="admissionDraft.operationalConfig.priorityLevel">
+                  @for (option of priorityOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span>Tipo de seguimiento</span>
+                <select name="followUpType" [(ngModel)]="admissionDraft.operationalConfig.followUpType">
+                  @for (option of followUpOptions; track option) {
+                    <option [ngValue]="option">{{ option }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </section>
+          }
+
+          @if (selectedAdmissionFormTab() === 'Salud') {
+          <section class="form-section">
+            <div class="form-section-head">
+              <span class="card-label">Salud</span>
+              <h3>Datos basicos de salud</h3>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Estatura en cm</span>
+                <input
+                  name="residentHeightCm"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  [(ngModel)]="admissionDraft.healthInfo.heightCm"
+                />
+              </label>
+              <label class="field">
+                <span>Peso</span>
+                <input
+                  name="residentWeightKg"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  [(ngModel)]="admissionDraft.healthInfo.weightKg"
+                />
+              </label>
+              <label class="field">
+                <span>Tipo de sangre</span>
+                <input
+                  name="residentBloodType"
+                  type="text"
+                  placeholder="Ej. O+, A-, AB+"
+                  [(ngModel)]="admissionDraft.healthInfo.bloodType"
+                />
+              </label>
+              <label class="field">
+                <span>Presion arterial</span>
+                <input
+                  name="residentBloodPressure"
+                  type="text"
+                  placeholder="Ej. 120/80"
+                  [(ngModel)]="admissionDraft.healthInfo.bloodPressure"
+                />
+              </label>
+              <label class="field">
+                <span>Ritmo cardiaco</span>
+                <input
+                  name="residentHeartRate"
+                  type="text"
+                  placeholder="Ej. 72 lpm"
+                  [(ngModel)]="admissionDraft.healthInfo.heartRate"
+                />
+              </label>
+              <label class="field">
+                <span>Glucosa</span>
+                <input
+                  name="residentGlucose"
+                  type="text"
+                  placeholder="Ej. 95 mg/dL"
+                  [(ngModel)]="admissionDraft.healthInfo.glucose"
+                />
+              </label>
+              <label class="field">
+                <span>Colesterol</span>
+                <input
+                  name="residentCholesterol"
+                  type="text"
+                  placeholder="Ej. 180 mg/dL"
+                  [(ngModel)]="admissionDraft.healthInfo.cholesterol"
+                />
+              </label>
+            </div>
+          </section>
+          }
+
+          <div class="form-actions">
+            <p>Puedes guardar parcialmente al residente. Diagnostico , medicacion , notas  NO es editable.</p>
+            <button class="save-button" type="submit" [disabled]="admissionForm.invalid || savingAdmission()">
+              {{ savingAdmission() ? 'Guardando...' : 'Guardar alta de Residente' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        @if (selectedTab() === 'Activos') {
+        <div class="active-residents-shell">
+          <section class="active-table-card">
+            <div class="active-table-head">
+              <div>
+                <h2>Residentes Activos</h2>
+                <p>Listado general con acceso rapido a detalle, actualizacion medica y medicacion.</p>
+              </div>
+
+              <div class="active-table-tools">
+                <label class="resident-search-field">
+                  <span>Buscar residente</span>
+                  <input
+                    name="residentSearch"
+                    type="search"
+                    placeholder="Buscar residente, condicion o medico..."
+                    [ngModel]="residentSearchQuery()"
+                    (ngModelChange)="setResidentSearchQuery($event)"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div class="active-table-wrap">
+              <div class="active-table-header">
+                <span>Residente</span>
+                <span>Edad / Genero</span>
+                <span>Sede / Habitacion</span>
+                <span>Ingreso</span>
+                <span>Medico tratante</span>
+                <span class="actions-column">Acciones</span>
+              </div>
+
+              <div class="active-table-body">
+                @for (resident of paginatedActiveResidents(); track resident.id) {
+                  <div class="active-table-row" [class.selected]="selectedResident()?.id === resident.id" (click)="openResidentDetail(resident.id)">
+                    <div class="resident-cell resident-primary-cell">
+                      @if (getResidentProfileUrl(resident.id)) {
+                        <img class="resident-avatar resident-avatar-image" [src]="getResidentProfileUrl(resident.id)" [alt]="resident.name" />
+                      } @else {
+                        <span class="resident-avatar" aria-hidden="true">{{ getResidentInitials(resident.name) }}</span>
+                      }
+                      <div class="resident-primary-copy">
+                        <strong>{{ resident.name }}</strong>                    
+                      </div>
+                    </div>
+                    <div class="resident-cell">
+                      <strong>{{ displayResidentAge(resident.age) }}</strong>
+                      <small>{{ getResidentGender(resident.id) }}</small>
+                    </div>
+                    <div class="resident-cell">
+                      <strong>{{ getResidentBranchRoom(resident) }}</strong>
+                    </div>
+                    <div class="resident-cell">
+                      <strong>{{ displayResidentText(resident.admissionDate) }}</strong>
+                    </div>
+                    <div class="resident-cell">
+                      <strong>{{ getResidentDoctor(resident.id) }}</strong>
+                    </div>
+                    <div class="resident-cell actions-cell">
+                      <button
+                        class="row-edit-button"
+                        type="button"
+                        (click)="$event.stopPropagation(); startResidentEdit(resident.id, 'Datos')"
+                      >Editar</button>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="active-table-empty">
+                    @if (selectedBranchFilter() === allBranchesValue) {
+                      <strong>Selecciona una sede</strong>
+                      <p>Elige una sede en Vista por sede para cargar los residentes asociados.</p>
+                    } @else {
+                      <strong>Sin residentes activos</strong>
+                      <p>No hay registros que coincidan con la sede o la busqueda actual.</p>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
+            @if (filteredResidents().length > 0) {
+              <div class="table-pagination">
+                <small>
+                  Mostrando {{ paginatedActiveResidents().length }} de {{ filteredResidents().length }} registros
+                </small>
+                <div class="table-pagination-actions">
+                  <button
+                    class="table-tool-button"
+                    type="button"
+                    [disabled]="activeResidentsPage() === 1"
+                    (click)="goToPreviousActiveResidentsPage()"
+                  >
+                    Anterior
+                  </button>
+                  <span>Pagina {{ activeResidentsPage() }} de {{ activeResidentsTotalPages() }}</span>
+                  <button
+                    class="table-tool-button"
+                    type="button"
+                    [disabled]="activeResidentsPage() === activeResidentsTotalPages()"
+                    (click)="goToNextActiveResidentsPage()"
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+        @if (residentDetailModalOpen() && selectedResident(); as resident) {
+          <div class="resident-modal-backdrop" (click)="closeResidentDetail()">
+            <article class="resident-modal prof-modal" (click)="$event.stopPropagation()">
+
+              <!-- ── LEFT PROFILE PANEL ── -->
+              <aside class="prof-panel">
+
+                <!-- Acciones fijas en la parte superior -->
+                <div class="prof-panel-top">
+                  <button class="prof-btn-edit" type="button" (click)="editSelectedResident()">Actualizar info</button>
+                </div>
+
+                <div class="prof-avatar-wrap">
+                  <input
+                    #residentAvatarInput
+                    hidden
+                    type="file"
+                    accept="image/*"
+                    (change)="uploadResidentPhotoFromDetail(resident.id, $event)"
+                  />
+                  <button
+                    class="prof-avatar-button"
+                    type="button"
+                    title="Cambiar avatar"
+                    (click)="triggerResidentAvatarUpload(resident.id, residentAvatarInput)"
+                  >
+                    @if (getResidentProfileUrl(resident.id)) {
+                      <img class="prof-avatar-img" [src]="getResidentProfileUrl(resident.id)" [alt]="resident.name" />
+                    } @else {
+                      <div class="prof-avatar-initials">{{ getResidentInitials(resident.name) }}</div>
+                    }
+                    <span class="prof-avatar-edit-badge" aria-hidden="true">
+                      <span class="prof-avatar-edit-icon"></span>
+                    </span>
+                  </button>
+                  <span class="prof-status-dot prof-status-dot--{{ resident.badgeTone }}"></span>
+                </div>
+
+                <h2 class="prof-name">{{ resident.name }}</h2>
+                <span class="prof-badge prof-badge--{{ resident.badgeTone }}">{{ resident.tab }}</span>
+
+                <div class="prof-stat-grid">
+                  <div class="prof-stat">
+                    <span class="prof-stat-label">Edad</span>
+                    <strong class="prof-stat-value">{{ displayResidentAge(selectedResidentDetail()?.personalData?.age) }}</strong>
+                  </div>
+                  <div class="prof-stat">
+                    <span class="prof-stat-label">Genero</span>
+                    <strong class="prof-stat-value">{{ displayResidentText(selectedResidentDetail()?.personalData?.gender) }}</strong>
+                  </div>
+                  <div class="prof-stat">
+                    <span class="prof-stat-label">Ingreso</span>
+                    <strong class="prof-stat-value">{{ displayResidentText(resident.admissionDate) }}</strong>
+                  </div>
+                  <div class="prof-stat">
+                    <span class="prof-stat-label">Habitacion</span>
+                    <strong class="prof-stat-value">{{ displayResidentText(resident.room) }}</strong>
+                  </div>
+                </div>
+
+                @if (selectedResidentDetail(); as detail) {
+                  <p class="prof-section-label">Signos vitales</p>
+                  <div class="prof-vitals-mini">
+                    <div class="prof-vital-mini-item">
+                      <span class="prof-vital-mini-icon">📏</span>
+                      <div>
+                        <span class="prof-vital-mini-key">Talla</span>
+                        <strong>{{ displayNumberValue(detail.healthInfo.heightCm) }} cm</strong>
+                      </div>
+                    </div>
+                    <div class="prof-vital-mini-item">
+                      <span class="prof-vital-mini-icon">⚖️</span>
+                      <div>
+                        <span class="prof-vital-mini-key">Peso</span>
+                        <strong>{{ displayNumberValue(detail.healthInfo.weightKg) }} kg</strong>
+                      </div>
+                    </div>
+                    <div class="prof-vital-mini-item">
+                      <span class="prof-vital-mini-icon">🩸</span>
+                      <div>
+                        <span class="prof-vital-mini-key">Tipo sangre</span>
+                        <strong>{{ displayResidentText(detail.healthInfo.bloodType) }}</strong>
+                      </div>
+                    </div>
+                    <div class="prof-vital-mini-item">
+                      <span class="prof-vital-mini-icon">💓</span>
+                      <div>
+                        <span class="prof-vital-mini-key">Presion</span>
+                        <strong>{{ displayResidentText(detail.healthInfo.bloodPressure) }}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="prof-section-label">Contactos</p>
+                  <div class="prof-contacts">
+                    <div class="prof-contact-item">
+                      <div class="prof-contact-avatar">{{ getResidentInitials(detail.tutor.name || 'TU') }}</div>
+                      <div class="prof-contact-info">
+                        <span class="prof-contact-name">{{ displayResidentText(detail.tutor.name) }}</span>
+                        <span class="prof-contact-role">Tutor · {{ displayResidentText(detail.tutor.relation) }}</span>
+                        <span class="prof-contact-phone">{{ displayResidentText(detail.tutor.phone) }}</span>
+                      </div>
+                    </div>
+                    <div class="prof-contact-item">
+                      <div class="prof-contact-avatar prof-contact-avatar--emg">{{ getResidentInitials(detail.emergencyContact.name || 'EM') }}</div>
+                      <div class="prof-contact-info">
+                        <span class="prof-contact-name">{{ displayResidentText(detail.emergencyContact.name) }}</span>
+                        <span class="prof-contact-role">Emergencia · {{ displayResidentText(detail.emergencyContact.relation) }}</span>
+                        <span class="prof-contact-phone">{{ displayResidentText(detail.emergencyContact.phone) }}</span>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+              </aside>
+
+              <!-- ── RIGHT CONTENT ── -->
+              <div class="prof-content">
+                <button class="prof-btn-x" type="button" (click)="closeResidentDetail()" aria-label="Cerrar">✕</button>
+                <nav class="prof-tab-nav">
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'detalle'"
+                    (click)="residentDetailTab.set('detalle')"
+                  >
+                    Detalle
+                  </button>
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'historial'"
+                    (click)="selectDetailTab('historial')"
+                  >
+                    Historial Eventos
+                  </button>
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'historial-medico'"
+                    (click)="selectDetailTab('historial-medico')"
+                  >
+                    Historial Medico
+                  </button>
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'historial-salud'"
+                    (click)="selectDetailTab('historial-salud')"
+                  >
+                    Historial Salud
+                  </button>
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'historial-medicacion'"
+                    (click)="selectDetailTab('historial-medicacion')"
+                  >
+                    Historial Medicacion
+                  </button>
+                  <button
+                    class="prof-tab-btn"
+                    type="button"
+                    [class.active]="residentDetailTab() === 'historial-pagos'"
+                    (click)="selectDetailTab('historial-pagos')"
+                  >
+                    Historial de Pagos
+                  </button>
+                </nav>
+
+                @if (selectedResidentDetail(); as detail) {
+
+                  @if (residentDetailTab() === 'detalle') {
+
+                  <!-- Asignacion + Personal -->
+                  <div class="prof-cards-row">
+                    <article class="prof-card prof-card--teal">
+                      <span class="prof-card-kicker">Asignacion</span>
+                      <h4 class="prof-card-title">Sede y seguimiento</h4>
+                      <div class="prof-info-grid">
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Sede</span>
+                          <strong>{{ displayResidentText(detail.operationalConfig.branchName) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Habitacion</span>
+                          <strong>{{ displayResidentText(detail.operationalConfig.roomName) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Tipo</span>
+                          <strong>{{ displayResidentText(detail.operationalConfig.roomType) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Prioridad</span>
+                          <strong class="prof-priority prof-priority--{{ detail.operationalConfig.priorityLevel }}">{{ detail.operationalConfig.priorityLevel }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Seguimiento</span>
+                          <strong>{{ displayResidentText(detail.operationalConfig.followUpType) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Cuidador asignado</span>
+                          <strong>{{ displayResidentText(detail.operationalConfig.assignedCaregiver) }}</strong>
+                        </div>
+                      </div>
+                    </article>
+
+                    <article class="prof-card">
+                      <span class="prof-card-kicker">Identificacion</span>
+                      <h4 class="prof-card-title">Datos personales</h4>
+                      <div class="prof-info-grid">
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">CURP</span>
+                          <strong>{{ displayResidentText(detail.personalData.curp) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Estado civil</span>
+                          <strong>{{ displayResidentText(detail.personalData.maritalStatus) }}</strong>
+                        </div>
+                        <div class="prof-info-item prof-info-item--wide">
+                          <span class="prof-info-key">Domicilio</span>
+                          <strong>{{ displayResidentText(detail.personalData.address) }}, {{ displayResidentText(detail.personalData.neighborhood) }}, {{ displayResidentText(detail.personalData.municipality) }}, {{ displayResidentText(detail.personalData.state) }}</strong>
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+
+                  <!-- Signos vitales detalle -->
+                  <article class="prof-card">
+                    <div class="prof-card-heading-row">
+                      <div>
+                        <span class="prof-card-kicker">Salud</span>
+                        <h4 class="prof-card-title">Indicadores clinicos base</h4>
+                      </div>
+                      @if (healthCurrentRecord(); as hc) {
+                        <div class="prof-vitals-meta">
+                          <span class="prof-vitals-meta-date">{{ formatHealthRecordDate(hc) }}</span>
+                          @if (hc.updatedByName) {
+                            <span class="prof-vitals-meta-by">por {{ hc.updatedByName }}</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                    <div class="prof-vitals-cards">
+                      <div class="prof-vital-card">
+                        <span class="prof-vital-card-icon">💓</span>
+                        <strong class="prof-vital-card-value">{{ displayResidentText(healthCurrentRecord()?.bloodPressure || detail.healthInfo.bloodPressure) }}</strong>
+                        <span class="prof-vital-card-label">Presion arterial</span>
+                      </div>
+                      <div class="prof-vital-card">
+                        <span class="prof-vital-card-icon">❤️</span>
+                        <strong class="prof-vital-card-value">{{ displayResidentText(healthCurrentRecord()?.heartRate || detail.healthInfo.heartRate) }}</strong>
+                        <span class="prof-vital-card-label">Frec. cardiaca</span>
+                      </div>
+                      <div class="prof-vital-card">
+                        <span class="prof-vital-card-icon">🔬</span>
+                        <strong class="prof-vital-card-value">{{ displayResidentText(healthCurrentRecord()?.glucose || detail.healthInfo.glucose) }}</strong>
+                        <span class="prof-vital-card-label">Glucosa</span>
+                      </div>
+                      <div class="prof-vital-card">
+                        <span class="prof-vital-card-icon">🫁</span>
+                        <strong class="prof-vital-card-value">{{ displayResidentText(healthCurrentRecord()?.oxygenSaturation || detail.healthInfo.oxygenSaturation) }}</strong>
+                        <span class="prof-vital-card-label">Saturacion O₂</span>
+                      </div>
+                      <div class="prof-vital-card">
+                        <span class="prof-vital-card-icon">🫀</span>
+                        <strong class="prof-vital-card-value">{{ displayResidentText(healthCurrentRecord()?.cholesterol || detail.healthInfo.cholesterol) }}</strong>
+                        <span class="prof-vital-card-label">Colesterol</span>
+                      </div>
+                    </div>
+
+                    @if (residentVitalAlerts().length) {
+                      <div class="vital-alert-banner">
+                        <div class="vital-alert-banner-header">
+                          <span class="vital-alert-banner-icon">⚠️</span>
+                          <span class="vital-alert-banner-title">Indicadores fuera de rango</span>
+                        </div>
+                        <ul class="vital-alert-banner-list">
+                          @for (a of residentVitalAlerts(); track a.vital) {
+                            <li><strong>{{ a.vital }}</strong> {{ a.value }} — {{ a.direction }} <span class="vital-alert-banner-range">(normal: {{ a.normalRange }})</span></li>
+                          }
+                        </ul>
+                        <button
+                          type="button"
+                          class="vital-alert-banner-btn"
+                          [disabled]="creatingVitalAlert()"
+                          (click)="createVitalHealthAlert()"
+                        >
+                          {{ creatingVitalAlert() ? 'Generando...' : 'Generar alerta de salud' }}
+                        </button>
+                      </div>
+                    }
+                  </article>
+
+                  <!-- Medica -->
+                  <article class="prof-card">
+                    <span class="prof-card-kicker">Medica</span>
+                    <h4 class="prof-card-title">Informacion clinica</h4>
+                    <div class="prof-info-grid prof-info-grid--3col">
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Diagnosticos principales</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.mainDiagnoses) }}</strong>
+                      </div>
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Enfermedades cronicas</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.chronicDiseases) }}</strong>
+                      </div>
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Alergias</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.allergies) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Tipo de paciente</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.patientType) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Medico tratante</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.treatingDoctor) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Tel. medico</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.treatingDoctorPhone) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Seguro medico</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.insuranceProvider) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Poliza</span>
+                        <strong>{{ displayResidentText(detail.medicalInfo.insurancePolicyNumber) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Seguro ambulancia</span>
+                        <strong>{{ displayBooleanLabel(detail.medicalInfo.hasAmbulanceInsurance) }}</strong>
+                      </div>
+                      @if (detail.medicalInfo.medicalRestrictions) {
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Restricciones medicas</span>
+                        <strong>{{ detail.medicalInfo.medicalRestrictions }}</strong>
+                      </div>
+                      }
+                    </div>
+                  </article>
+
+                  <!-- Medicacion timeline -->
+                  <article class="prof-card">
+                    <span class="prof-card-kicker">Medicacion</span>
+                    <h4 class="prof-card-title">Plan de medicacion activo</h4>
+                    <div class="prof-meds">
+                      @for (med of detail.medicationPlan; track med.medicationName + $index) {
+                        @if (med.medicationName.trim()) {
+                        <div class="prof-med-item">
+                          <div class="prof-med-dot" [class.prof-med-dot--active]="med.medicationStatus.toLowerCase() === 'activo'"></div>
+                          <div class="prof-med-body">
+                            <div class="prof-med-top">
+                              <strong>{{ med.medicationName }}</strong>
+                              <span class="prof-med-badge" [class.prof-med-badge--active]="med.medicationStatus.toLowerCase() === 'activo'">{{ med.medicationStatus || 'Pendiente' }}</span>
+                              @if (!med.indefinite && med.endDate) {
+                                <span
+                                  class="med-expiry"
+                                  [class.med-expiry--expired]="getMedicationExpiryStatus(med.endDate, med.indefinite) === 'expired'"
+                                  [class.med-expiry--soon]="getMedicationExpiryStatus(med.endDate, med.indefinite) === 'soon'"
+                                  [class.med-expiry--ok]="getMedicationExpiryStatus(med.endDate, med.indefinite) === 'ok'"
+                                >Vence {{ med.endDate }}</span>
+                              }
+                              @if (med.indefinite) {
+                                <span class="med-expiry med-expiry--indefinite">Indefinido</span>
+                              }
+                            </div>
+                            <p class="prof-med-detail">{{ getMedicationDoseLabel(med) }} · {{ displayResidentText(med.frequency) }} · via {{ displayResidentText(med.route) }}</p>
+                            <small class="prof-med-meta">Siguiente: {{ displayResidentText(med.nextApplicationAt) }}</small>
+                          </div>
+                        </div>
+                        }
+                      } @empty {
+                        <p class="prof-empty">Sin plan de medicacion registrado.</p>
+                      }
+                    </div>
+
+                    <!-- Gestión de vencimientos -->
+                    @if (getExpiringMedications(detail.medicationPlan).length || getIndefiniteMedications(detail.medicationPlan).length) {
+                      <div class="med-mgmt-section">
+                        <span class="med-mgmt-title">Gestión de medicación</span>
+
+                        @if (getExpiringMedications(detail.medicationPlan).length) {
+                          <div class="med-mgmt-group">
+                            <span class="med-mgmt-group-label med-mgmt-group-label--warn">
+                              Próximos a vencer (≤ 14 días)
+                            </span>
+                            @for (item of getExpiringMedications(detail.medicationPlan); track item.index) {
+                              <div class="med-mgmt-row">
+                                <div class="med-mgmt-info">
+                                  <strong>{{ item.medication.medicationName }}</strong>
+                                  <span>
+                                    @if (item.daysLeft < 0) { Venció hace {{ -item.daysLeft }} día{{ -item.daysLeft === 1 ? '' : 's' }} }
+                                    @else if (item.daysLeft === 0) { Vence hoy }
+                                    @else { Vence en {{ item.daysLeft }} día{{ item.daysLeft === 1 ? '' : 's' }} — {{ item.medication.endDate }}
+                                    }
+                                  </span>
+                                </div>
+                                <div class="med-mgmt-actions">
+                                  <button
+                                    type="button"
+                                    class="med-mgmt-btn med-mgmt-btn--reprogram"
+                                    (click)="openReprogramMedicationModal(selectedResident()!.id, (selectedResident()!.branchId ?? ''), item.medication, item.index)"
+                                  >Reprogramar</button>
+                                  <button
+                                    type="button"
+                                    class="med-mgmt-btn med-mgmt-btn--deactivate"
+                                    (click)="openDeactivateMedicationModal(selectedResident()!.id, (selectedResident()!.branchId ?? ''), item.medication, item.index)"
+                                  >Suspender</button>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        @if (getIndefiniteMedications(detail.medicationPlan).length) {
+                          <div class="med-mgmt-group">
+                            <span class="med-mgmt-group-label med-mgmt-group-label--info">
+                              Tratamientos indefinidos
+                            </span>
+                            @for (item of getIndefiniteMedications(detail.medicationPlan); track item.index) {
+                              <div class="med-mgmt-row">
+                                <div class="med-mgmt-info">
+                                  <strong>{{ item.medication.medicationName }}</strong>
+                                  <span>{{ getMedicationDoseLabel(item.medication) }} · {{ displayResidentText(item.medication.frequency) }}</span>
+                                </div>
+                                <div class="med-mgmt-actions">
+                                  <button
+                                    type="button"
+                                    class="med-mgmt-btn med-mgmt-btn--reprogram"
+                                    (click)="openReprogramMedicationModal(selectedResident()!.id, (selectedResident()!.branchId ?? ''), item.medication, item.index)"
+                                  >Reprogramar</button>
+                                  <button
+                                    type="button"
+                                    class="med-mgmt-btn med-mgmt-btn--deactivate"
+                                    (click)="openDeactivateMedicationModal(selectedResident()!.id, (selectedResident()!.branchId ?? ''), item.medication, item.index)"
+                                  >Suspender</button>
+                                </div>
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </article>
+
+                  <!-- Funcional + Nutricion -->
+                  <div class="prof-cards-row">
+                    <article class="prof-card">
+                      <span class="prof-card-kicker">Funcional</span>
+                      <h4 class="prof-card-title">Movilidad y riesgos</h4>
+                      <div class="prof-info-grid">
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Movilidad</span>
+                          <strong>{{ displayResidentText(detail.functionalStatus.mobility) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Estado cognitivo</span>
+                          <strong>{{ displayResidentText(detail.functionalStatus.cognitiveStatus) }}</strong>
+                        </div>
+                      </div>
+                      @if (getFunctionalRiskLabels(detail).length) {
+                      <div class="prof-risk-chips">
+                        @for (risk of getFunctionalRiskLabels(detail); track risk) {
+                          <span class="prof-risk-chip">{{ risk }}</span>
+                        }
+                      </div>
+                      }
+                    </article>
+
+                    <article class="prof-card">
+                      <span class="prof-card-kicker">Nutricion</span>
+                      <h4 class="prof-card-title">Dieta y alimentacion</h4>
+                      <div class="prof-info-grid">
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Dieta</span>
+                          <strong>{{ displayResidentText(detail.careRoutine.diet) }}</strong>
+                        </div>
+                        <div class="prof-info-item">
+                          <span class="prof-info-key">Asistencia</span>
+                          <strong>{{ displayBooleanLabel(detail.careRoutine.feedingAssistance) }}</strong>
+                        </div>
+                        <div class="prof-info-item prof-info-item--wide">
+                          <span class="prof-info-key">Horarios</span>
+                          <strong>{{ displayResidentText(detail.careRoutine.mealTimes) }}</strong>
+                        </div>
+                        <div class="prof-info-item prof-info-item--wide">
+                          <span class="prof-info-key">Restricciones</span>
+                          <strong>{{ displayResidentText(detail.careRoutine.dietaryRestrictions) }}</strong>
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+
+                  <!-- Finanzas -->
+                  <article class="prof-card prof-card--gold">
+                    <span class="prof-card-kicker">Finanzas</span>
+                    <h4 class="prof-card-title">Estado financiero</h4>
+                    <div class="prof-info-grid prof-info-grid--3col">
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Mensualidad</span>
+                        <strong class="prof-finance-amount">{{ formatCurrency(detail.financialInfo.baseMonthlyFee) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Metodo de pago</span>
+                        <strong>{{ displayResidentText(detail.financialInfo.paymentMethod) }}</strong>
+                      </div>
+                      <div class="prof-info-item">
+                        <span class="prof-info-key">Fecha de corte</span>
+                        <strong>{{ displayResidentText(detail.financialInfo.cutoffDate) }}</strong>
+                      </div>
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Servicios incluidos</span>
+                        <strong>{{ displayResidentText(detail.financialInfo.includedServices) }}</strong>
+                      </div>
+                      <div class="prof-info-item prof-info-item--wide">
+                        <span class="prof-info-key">Servicios adicionales</span>
+                        <strong>{{ displayResidentText(detail.financialInfo.additionalServices) }}</strong>
+                      </div>
+                    </div>
+                  </article>
+
+                  <!-- Documentos + Alertas -->
+                  <div class="prof-cards-row">
+                    <article class="prof-card">
+                      <span class="prof-card-kicker">Documentos</span>
+                      <h4 class="prof-card-title">Expediente inicial</h4>
+                      @if (getDocumentLabels(detail).length) {
+                        <div class="prof-tag-list">
+                          @for (doc of getDocumentLabels(detail); track doc) {
+                            <span class="prof-tag prof-tag--doc">{{ doc }}</span>
+                          }
+                        </div>
+                      } @else {
+                        <p class="prof-empty">Sin documentos registrados.</p>
+                      }
+                    </article>
+
+                    <article class="prof-card">
+                      <span class="prof-card-kicker">Alertas</span>
+                      <h4 class="prof-card-title">Seguimiento automatico</h4>
+                      @if (getAlertLabels(detail).length) {
+                        <div class="prof-tag-list">
+                          @for (alert of getAlertLabels(detail); track alert) {
+                            <span class="prof-tag prof-tag--alert">{{ alert }}</span>
+                          }
+                        </div>
+                      } @else {
+                        <p class="prof-empty">Sin alertas configuradas.</p>
+                      }
+                    </article>
+                  </div>
+
+                  } <!-- end detalle tab -->
+
+                  @if (residentDetailTab() === 'historial') {
+                  @if (loadingResidentEvents()) {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Cargando</span>
+                      <h3>Obteniendo historial de eventos</h3>
+                      <p>Espera un momento.</p>
+                    </article>
+                  } @else if (residentEvents().length) {
+                    <div class="events-table-wrap">
+                      <table class="events-table">
+                        <thead>
+                          <tr>
+                            <th>Fecha</th>
+                            <th>Tipo</th>
+                            <th>Subtipo</th>
+                            <th>Titulo</th>
+                            <th>Notas</th>
+                            <th>Registrado por</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (ev of residentEvents(); track ev.id) {
+                            <tr>
+                              <td class="ev-date">{{ formatEventDate(ev.startAt) }}</td>
+                              <td><span class="ev-type-chip ev-type-chip--{{ ev.type }}">{{ getEventTypeLabel(ev.type) }}</span></td>
+                              <td class="ev-subtype">{{ getEventSubTypeLabel(ev.type, ev.subType) }}</td>
+                              <td class="ev-title">{{ ev.title || '—' }}</td>
+                              <td class="ev-notes">{{ ev.notes || '—' }}</td>
+                              <td class="ev-author">{{ ev.createdByName || '—' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else {
+                    <div class="historial-empty">
+                      <strong>Sin eventos registrados</strong>
+                      <p>No hay eventos asociados a este residente.</p>
+                    </div>
+                  }
+                  } <!-- end historial tab -->
+
+                  @if (residentDetailTab() === 'historial-medico') {
+                  @if (loadingMedicalHistory()) {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Cargando</span>
+                      <h3>Obteniendo historial medico</h3>
+                      <p>Espera un momento.</p>
+                    </article>
+                  } @else {
+                    <div class="timeline-list medical-history-timeline">
+                      @for (entry of diagnosticHistoryEntries(); track entry.id) {
+                        <article class="detail-card timeline-history-card">
+                          <div class="mhist-head">
+                            <div>
+                              <span class="card-label">{{ entry.type === 'initial' ? 'Registro inicial' : 'Correccion' }}</span>
+                              <p class="mhist-date">{{ formatHistoryTimestamp(entry.changedAt) }}</p>
+                            </div>
+                            <span class="mhist-author">{{ displayResidentText(entry.changedByName || entry.changedBy, 'Usuario no identificado') }}</span>
+                          </div>
+                          <div class="mdhist-doctor-row">
+                            <span class="prof-info-key">Medico tratante</span>
+                            <strong>{{ displayResidentText(entry.medicalInfo.treatingDoctor) }}</strong>
+                          </div>
+                          <div class="mdhist-fields">
+                            @for (change of getDiagnosticFieldChanges(entry); track change.label) {
+                              <div class="mdhist-field">
+                                <span class="mdhist-field-label">{{ change.label }}</span>
+                                @if (entry.type === 'initial') {
+                                  <span class="mdhist-field-value">{{ change.current }}</span>
+                                } @else {
+                                  <div class="mdhist-change">
+                                    <span class="mdhist-before">{{ change.previous || '—' }}</span>
+                                    <span class="mdhist-arrow">→</span>
+                                    <span class="mdhist-after">{{ change.current || '—' }}</span>
+                                  </div>
+                                }
+                              </div>
+                            } @empty {
+                              <p class="mhist-empty">Sin diferencias detectadas en este registro.</p>
+                            }
+                          </div>
+                        </article>
+                      } @empty {
+                        <article class="detail-card empty-card">
+                          <span class="card-label">Sin historial</span>
+                          <h3>No hay cambios medicos registrados</h3>
+                          <p>Cuando actualices la informacion medica, aqui se mostraran las correcciones.</p>
+                        </article>
+                      }
+                    </div>
+                  }
+                  } <!-- end historial-medico tab -->
+
+                  @if (residentDetailTab() === 'historial-salud') {
+                  @if (loadingHealthHistory()) {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Cargando</span>
+                      <h3>Obteniendo historial de salud</h3>
+                      <p>Espera un momento.</p>
+                    </article>
+                  } @else {
+                    @if (getHealthHistoryRows().length) {
+                      @if (healthChartEntries.length >= 2) {
+                        <app-vitals-chart [entries]="healthChartEntries" />
+                      }
+                      <div class="health-cards-list">
+                        @for (entry of getHealthHistoryRows(); track entry.id) {
+                          <article class="health-entry-card">
+                            <div class="health-entry-date">
+                              <span class="card-label">Registro</span>
+                              <strong>{{ formatHistoryTimestamp(entry.changedAt) }}</strong>
+                            </div>
+                            <div class="health-vitals-grid">
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">📏</span>
+                                <strong>{{ displayNumberValue(entry.heightCm) }} cm</strong>
+                                <span>Talla</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">⚖️</span>
+                                <strong>{{ displayNumberValue(entry.weightKg) }} kg</strong>
+                                <span>Peso</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">🩸</span>
+                                <strong>{{ displayResidentText(entry.bloodType) }}</strong>
+                                <span>Tipo sangre</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">💓</span>
+                                <strong>{{ displayResidentText(entry.bloodPressure) }}</strong>
+                                <span>Presion arterial</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">❤️</span>
+                                <strong>{{ displayResidentText(entry.heartRate) }}</strong>
+                                <span>Frec. cardiaca</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">🔬</span>
+                                <strong>{{ displayResidentText(entry.glucose) }}</strong>
+                                <span>Glucosa</span>
+                              </div>
+                              <div class="health-vital-tile">
+                                <span class="health-vital-icon">🫀</span>
+                                <strong>{{ displayResidentText(entry.cholesterol) }}</strong>
+                                <span>Colesterol</span>
+                              </div>
+                            </div>
+                          </article>
+                        }
+                      </div>
+                    } @else {
+                      <article class="detail-card empty-card">
+                        <span class="card-label">Sin registros</span>
+                        <h3>No hay datos de salud registrados</h3>
+                        <p>Cuando registres los indicadores del residente, apareceran aqui.</p>
+                      </article>
+                    }i
+                  }
+                  } <!-- end historial-salud tab -->
+
+                  @if (residentDetailTab() === 'historial-medicacion') {
+                  @if (loadingMedicationHistory()) {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Cargando</span>
+                      <h3>Obteniendo historial de medicacion</h3>
+                      <p>Espera un momento mientras consultamos los cambios registrados.</p>
+                    </article>
+                  } @else {
+                    <div class="timeline-list medical-history-timeline">
+                      @for (entry of medicationHistoryEntries(); track entry.id) {
+                        @if (entry.type === 'correction') {
+                          <article class="detail-card timeline-history-card">
+                            <div class="mhist-head">
+                              <div>
+                                <span class="card-label">Correccion</span>
+                                <p class="mhist-date">{{ formatHistoryTimestamp(entry.changedAt) }}</p>
+                              </div>
+                              <span class="mhist-author">{{ displayResidentText(entry.changedByName || entry.changedBy, 'Usuario no identificado') }}</span>
+                            </div>
+                            <div class="mhist-columns">
+                              <div class="mhist-col">
+                                <span class="mhist-col-label mhist-col-label--before">Antes</span>
+                                <div class="mhist-med-list">
+                                  @for (med of entry.previousMedicationPlan; track med.medicationName + $index) {
+                                    @if (med.medicationName.trim()) {
+                                      <div class="mhist-med-row mhist-med-row--before">
+                                        <span class="mhist-med-name">{{ med.medicationName }}</span>
+                                        <div class="mhist-med-meta">
+                                          <span>{{ med.doseType || '—' }}</span>
+                                          <span>{{ med.quantity ? 'Cant. ' + med.quantity : '—' }}</span>
+                                          <span>{{ med.strength || '—' }}</span>
+                                          <span>{{ med.frequency || '—' }}</span>
+                                          <span>{{ med.route || '—' }}</span>
+                                        </div>
+                                      </div>
+                                    }
+                                  } @empty {
+                                    <p class="mhist-empty">Sin medicacion previa</p>
+                                  }
+                                </div>
+                              </div>
+                              <div class="mhist-divider"></div>
+                              <div class="mhist-col">
+                                <span class="mhist-col-label mhist-col-label--after">Ahora</span>
+                                <div class="mhist-med-list">
+                                  @for (med of entry.medicationPlan; track med.medicationName + med.frequency + $index) {
+                                    @if (med.medicationName.trim()) {
+                                      <div class="mhist-med-row mhist-med-row--after">
+                                        <div class="mhist-med-top">
+                                          <span class="mhist-med-name">{{ med.medicationName }}</span>
+                                          <button class="mhist-sched-btn" type="button" (click)="openMedicationSchedulesFromHistory(med)">Ver programacion</button>
+                                        </div>
+                                        <div class="mhist-med-meta">
+                                          <span>{{ med.doseType || '—' }}</span>
+                                          <span>{{ med.quantity ? 'Cant. ' + med.quantity : '—' }}</span>
+                                          <span>{{ med.strength || '—' }}</span>
+                                          <span>{{ med.frequency || '—' }}</span>
+                                          <span>{{ med.route || '—' }}</span>
+                                        </div>
+                                      </div>
+                                    }
+                                  } @empty {
+                                    <p class="mhist-empty">Sin medicacion registrada</p>
+                                  }
+                                </div>
+                              </div>
+                            </div>
+                          </article>
+                        }
+                      } @empty {
+                        <article class="detail-card empty-card">
+                          <span class="card-label">Sin historial</span>
+                          <h3>No hay cambios de medicacion registrados</h3>
+                          <p>Cuando actualices la medicacion del residente, aqui se mostraran las correcciones realizadas.</p>
+                        </article>
+                      }
+                    </div>
+                  }
+                  } <!-- end historial-medicacion tab -->
+
+                  @if (residentDetailTab() === 'historial-pagos') {
+                  @if (loadingPaymentHistory()) {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Cargando</span>
+                      <h3>Obteniendo historial de pagos</h3>
+                      <p>Espera un momento.</p>
+                    </article>
+                  } @else {
+                    @if (residentPaymentStatus()) {
+                      <div class="pay-status-banner" [class.corriente]="residentPaymentStatus() === 'corriente'" [class.pendiente]="residentPaymentStatus() === 'pendiente'">
+                        @if (residentPaymentStatus() === 'corriente') {
+                          <strong>Al corriente</strong>
+                          <span>No hay pagos pendientes registrados.</span>
+                        } @else {
+                          <div class="pay-status-detail">
+                            <div class="pay-status-header">
+                              <strong>Pagos pendientes</strong>
+                              <span class="pay-pending-count">{{ pendingPaymentMonths().length }} {{ pendingPaymentMonths().length === 1 ? 'mes' : 'meses' }}</span>
+                            </div>
+                            <div class="pay-pending-months">
+                              @for (m of pendingPaymentMonths(); track m.id) {
+                                <span class="pay-pending-chip">{{ m.month }}</span>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                    @if (paymentHistoryEntries().length) {
+                      <div class="pay-hist-list">
+                        @for (payment of paymentHistoryEntries(); track payment.id) {
+                          <div class="pay-hist-row">
+                            <div class="pay-hist-amount">
+                              <span>{{ '$' + (payment.totalAmount || 0).toLocaleString('es-MX') }}</span>
+                            </div>
+                            <div class="pay-hist-body">
+                              <strong class="pay-hist-concept">{{ payment.concept || 'Sin concepto' }}</strong>
+                              <span class="pay-hist-meta">{{ payment.paymentDate || 'Fecha pendiente' }} · {{ payment.paymentMethod || 'Metodo pendiente' }}</span>
+                            </div>
+                            <span class="pay-hist-badge">Pagado</span>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <article class="detail-card empty-card">
+                        <span class="card-label">Sin pagos</span>
+                        <h3>No hay pagos registrados</h3>
+                        <p>Este residente todavia no tiene pagos asociados en la sede seleccionada.</p>
+                      </article>
+                    }
+                  }
+                  } <!-- end historial-pagos tab -->
+
+                }
+              </div>
+
+            </article>
+          </div>
+        }
+        @if (medicationDetailModalIndex() !== null && getSelectedMedicationDetail(); as medication) {
+          <div class="resident-modal-backdrop" (click)="closeMedicationDetailModal()">
+            <article class="resident-modal medication-detail-modal" (click)="$event.stopPropagation()">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Detalle de medicamento</span>
+                  <h3>{{ displayResidentText(medication.medicationName) }}</h3>
+                </div>
+                <div class="detail-head-actions">
+                  <button class="ghost-button" type="button" (click)="closeMedicationDetailModal()">Cerrar</button>
+                </div>
+              </div>
+
+              <div class="summary-grid compact">
+                <div><span class="mini-label">Status</span><strong>{{ displayResidentText(medication.medicationStatus) }}</strong></div>
+                <div><span class="mini-label">Tipo de dosis</span><strong>{{ displayResidentText(medication.doseType) }}</strong></div>
+                <div><span class="mini-label">Cantidad</span><strong>{{ displayResidentText(medication.quantity) }}</strong></div>
+                <div><span class="mini-label">Gramaje</span><strong>{{ displayResidentText(medication.strength) }}</strong></div>
+                <div><span class="mini-label">Frecuencia</span><strong>{{ displayResidentText(medication.frequency) }}</strong></div>
+                <div><span class="mini-label">Via</span><strong>{{ displayResidentText(medication.route) }}</strong></div>
+                <div><span class="mini-label">Ultima aplicacion</span><strong>{{ displayResidentText(medication.lastAppliedAt) }}</strong></div>
+                <div><span class="mini-label">Siguiente aplicacion</span><strong>{{ displayResidentText(medication.nextApplicationAt) }}</strong></div>
+                <div><span class="mini-label">Tratamiento</span><strong>{{ medication.indefinite ? 'Indefinido' : 'Con siguiente aplicacion programada' }}</strong></div>
+                <div class="wide-detail"><span class="mini-label">Receta</span>
+                  @if (medication.prescriptionSupportUrl) {
+                    <strong><a [href]="medication.prescriptionSupportUrl" target="_blank" rel="noopener">{{ medication.prescriptionSupportFileName || 'Ver receta' }}</a></strong>
+                  } @else {
+                    <strong>Sin receta</strong>
+                  }
+                </div>
+                <div class="wide-detail"><span class="mini-label">Observaciones</span><strong>{{ displayResidentText(medication.observations) }}</strong></div>
+              </div>
+            </article>
+          </div>
+        }
+        @if (medicationSchedulesModalOpen()) {
+          <div class="resident-modal-backdrop" (click)="closeMedicationSchedulesModal()">
+            <article class="resident-modal medical-history-modal" (click)="$event.stopPropagation()">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Programacion de medicacion</span>
+                  <h3>{{ displayResidentText(selectedMedicationScheduleName()) }}</h3>
+                </div>
+                <div class="detail-head-actions">
+                  <button class="ghost-button" type="button" (click)="closeMedicationSchedulesModal()">Cerrar</button>
+                </div>
+              </div>
+
+              @if (loadingMedicationSchedules()) {
+                <article class="detail-card empty-card">
+                  <span class="card-label">Cargando</span>
+                  <h3>Obteniendo programacion</h3>
+                  <p>Espera un momento mientras consultamos las dosis programadas.</p>
+                </article>
+              } @else {
+                <div class="timeline-list medical-history-timeline">
+                  <article class="detail-card empty-card">
+                    <span class="card-label">Nota</span>
+                    <h3>La programacion actual no cambia al editar</h3>
+                    <p>Si actualizas la medicacion del residente, estos schedules se conservan tal como fueron creados.</p>
+                  </article>
+                  @for (entry of medicationScheduleEntries(); track entry.id) {
+                    <article class="detail-card timeline-history-card">
+                      <div class="detail-head">
+                        <div>
+                          <span class="card-label">Dosis programada</span>
+                          <h3>{{ displayResidentText(entry.scheduledAt) }}</h3>
+                        </div>
+                        <strong>{{ displayResidentText(entry.frequency) }}</strong>
+                      </div>
+
+                      <div class="summary-grid compact">
+                        <div><span class="mini-label">Residente</span><strong>{{ displayResidentText(entry.residentName) }}</strong></div>
+                        <div><span class="mini-label">Medicamento</span><strong>{{ displayResidentText(entry.medicationName) }}</strong></div>
+                        <div><span class="mini-label">Ultima aplicacion</span><strong>{{ displayResidentText(entry.lastAppliedAt) }}</strong></div>
+                        <div><span class="mini-label">Siguiente aplicacion</span><strong>{{ displayResidentText(entry.nextApplicationAt) }}</strong></div>
+                        <div><span class="mini-label">Sede</span><strong>{{ displayResidentText(entry.branchName) }}</strong></div>
+                        <div><span class="mini-label">Status</span><strong>{{ displayResidentText(entry.medicationStatus) }}</strong></div>
+                        <div><span class="mini-label">Schedule</span><strong>{{ entry.active === false ? 'Inactivo' : 'Activo' }}</strong></div>
+                        <div><span class="mini-label">Via</span><strong>{{ displayResidentText(entry.route) }}</strong></div>
+                        <div><span class="mini-label">Tipo de dosis</span><strong>{{ displayResidentText(entry.doseType) }}</strong></div>
+                        <div><span class="mini-label">Cantidad</span><strong>{{ displayResidentText(entry.quantity) }}</strong></div>
+                        <div><span class="mini-label">Gramaje</span><strong>{{ displayResidentText(entry.strength) }}</strong></div>
+                        <div><span class="mini-label">Fecha de aplicacion</span><strong>{{ displayResidentText(entry.applicationDate) }}</strong></div>
+                        <div class="wide-detail"><span class="mini-label">Observaciones</span><strong>{{ displayResidentText(entry.observations) }}</strong></div>
+                      </div>
+                    </article>
+                  } @empty {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Sin programacion</span>
+                      <h3>No hay dosis programadas</h3>
+                      <p>Cuando este medicamento tenga schedules creados, aqui se mostraran.</p>
+                    </article>
+                  }
+                </div>
+              }
+            </article>
+          </div>
+        }
+        @if (medicalHistoryModalOpen() && selectedResident(); as resident) {
+          <div class="resident-modal-backdrop" (click)="closeMedicalHistoryModal()">
+            <article class="resident-modal medical-history-modal" (click)="$event.stopPropagation()">
+
+              <div class="mhist-head" style="margin-bottom:20px">
+                <div>
+                  <span class="card-label">Historial Medico</span>
+                  <p class="mhist-date">{{ resident.name }}</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:12px">
+                  <span class="mhist-author">Dr. {{ getResidentDoctor(resident.id) }}</span>
+                  <button class="mhist-sched-btn" type="button" (click)="closeMedicalHistoryModal()">Cerrar</button>
+                </div>
+              </div>
+
+              @if (loadingMedicalHistory()) {
+                <article class="detail-card empty-card">
+                  <span class="card-label">Cargando</span>
+                  <h3>Obteniendo historial medico</h3>
+                  <p>Espera un momento.</p>
+                </article>
+              } @else {
+                <div class="timeline-list medical-history-timeline">
+                  @for (entry of diagnosticHistoryEntries(); track entry.id) {
+                    <article class="detail-card timeline-history-card">
+
+                      <div class="mhist-head">
+                        <div>
+                          <span class="card-label">{{ entry.type === 'initial' ? 'Registro inicial' : 'Correccion' }}</span>
+                          <p class="mhist-date">{{ formatHistoryTimestamp(entry.changedAt) }}</p>
+                        </div>
+                        <span class="mhist-author">{{ displayResidentText(entry.changedByName || entry.changedBy, 'Usuario no identificado') }}</span>
+                      </div>
+
+                      <!-- Medico tratante siempre visible -->
+                      <div class="mdhist-doctor-row">
+                        <span class="prof-info-key">Medico tratante</span>
+                        <strong>{{ displayResidentText(entry.medicalInfo.treatingDoctor) }}</strong>
+                      </div>
+
+                      <!-- Campos cambiados -->
+                      <div class="mdhist-fields">
+                        @for (change of getDiagnosticFieldChanges(entry); track change.label) {
+                          <div class="mdhist-field">
+                            <span class="mdhist-field-label">{{ change.label }}</span>
+                            @if (entry.type === 'initial') {
+                              <span class="mdhist-field-value">{{ change.current }}</span>
+                            } @else {
+                              <div class="mdhist-change">
+                                <span class="mdhist-before">{{ change.previous || '—' }}</span>
+                                <span class="mdhist-arrow">→</span>
+                                <span class="mdhist-after">{{ change.current || '—' }}</span>
+                              </div>
+                            }
+                          </div>
+                        } @empty {
+                          <p class="mhist-empty">Sin diferencias detectadas en este registro.</p>
+                        }
+                      </div>
+
+                    </article>
+                  } @empty {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Sin historial</span>
+                      <h3>No hay cambios medicos registrados</h3>
+                      <p>Cuando actualices la informacion medica, aqui se mostraran las correcciones.</p>
+                    </article>
+                  }
+                </div>
+              }
+            </article>
+          </div>
+        }
+        @if (medicationHistoryModalOpen() && selectedResident(); as resident) {
+          <div class="resident-modal-backdrop" (click)="closeMedicationHistoryModal()">
+            <article class="resident-modal medical-history-modal" (click)="$event.stopPropagation()">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Historial Medicacion</span>
+                  <h3>{{ resident.name }}</h3>
+                </div>
+                <div class="detail-head-actions">
+                  <button class="ghost-button" type="button" (click)="closeMedicationHistoryModal()">Cerrar</button>
+                </div>
+              </div>
+
+              @if (loadingMedicationHistory()) {
+                <article class="detail-card empty-card">
+                  <span class="card-label">Cargando</span>
+                  <h3>Obteniendo historial de medicacion</h3>
+                  <p>Espera un momento mientras consultamos los cambios registrados.</p>
+                </article>
+              } @else {
+                <div class="timeline-list medical-history-timeline">
+                  @for (entry of medicationHistoryEntries(); track entry.id) {
+                    @if (entry.type === 'correction') {
+                      <article class="detail-card timeline-history-card">
+
+                        <!-- Encabezado de la correcion -->
+                        <div class="mhist-head">
+                          <div>
+                            <span class="card-label">Correccion</span>
+                            <p class="mhist-date">{{ formatHistoryTimestamp(entry.changedAt) }}</p>
+                          </div>
+                          <span class="mhist-author">{{ displayResidentText(entry.changedByName || entry.changedBy, 'Usuario no identificado') }}</span>
+                        </div>
+
+                        <!-- Columnas Antes / Ahora -->
+                        <div class="mhist-columns">
+
+                          <!-- ANTES -->
+                          <div class="mhist-col">
+                            <span class="mhist-col-label mhist-col-label--before">Antes</span>
+                            <div class="mhist-med-list">
+                              @for (med of entry.previousMedicationPlan; track med.medicationName + $index) {
+                                @if (med.medicationName.trim()) {
+                                <div class="mhist-med-row mhist-med-row--before">
+                                  <span class="mhist-med-name">{{ med.medicationName }}</span>
+                                  <div class="mhist-med-meta">
+                                    <span>{{ med.doseType || '—' }}</span>
+                                    <span>{{ med.quantity ? 'Cant. ' + med.quantity : '—' }}</span>
+                                    <span>{{ med.strength || '—' }}</span>
+                                    <span>{{ med.frequency || '—' }}</span>
+                                    <span>{{ med.route || '—' }}</span>
+                                  </div>
+                                </div>
+                                }
+                              } @empty {
+                                <p class="mhist-empty">Sin medicacion previa</p>
+                              }
+                            </div>
+                          </div>
+
+                          <div class="mhist-divider"></div>
+
+                          <!-- AHORA -->
+                          <div class="mhist-col">
+                            <span class="mhist-col-label mhist-col-label--after">Ahora</span>
+                            <div class="mhist-med-list">
+                              @for (med of entry.medicationPlan; track med.medicationName + med.frequency + $index) {
+                                @if (med.medicationName.trim()) {
+                                <div class="mhist-med-row mhist-med-row--after">
+                                  <div class="mhist-med-top">
+                                    <span class="mhist-med-name">{{ med.medicationName }}</span>
+                                    <button class="mhist-sched-btn" type="button" (click)="openMedicationSchedulesFromHistory(med)">Ver programacion</button>
+                                  </div>
+                                  <div class="mhist-med-meta">
+                                    <span>{{ med.doseType || '—' }}</span>
+                                    <span>{{ med.quantity ? 'Cant. ' + med.quantity : '—' }}</span>
+                                    <span>{{ med.strength || '—' }}</span>
+                                    <span>{{ med.frequency || '—' }}</span>
+                                    <span>{{ med.route || '—' }}</span>
+                                  </div>
+                                </div>
+                                }
+                              } @empty {
+                                <p class="mhist-empty">Sin medicacion registrada</p>
+                              }
+                            </div>
+                          </div>
+
+                        </div>
+                      </article>
+                    }
+                  } @empty {
+                    <article class="detail-card empty-card">
+                      <span class="card-label">Sin historial</span>
+                      <h3>No hay cambios de medicacion registrados</h3>
+                      <p>Cuando actualices la medicacion del residente, aqui se mostraran las correcciones realizadas.</p>
+                    </article>
+                  }
+                </div>
+              }
+            </article>
+          </div>
+        }
+        @if (healthHistoryModalOpen() && selectedResident(); as resident) {
+          <div class="resident-modal-backdrop" (click)="closeHealthHistoryModal()">
+            <article class="resident-modal medical-history-modal health-history-modal" (click)="$event.stopPropagation()">
+
+              <div class="mhist-head" style="margin-bottom:20px">
+                <div>
+                  <span class="card-label">Historial de Salud</span>
+                  <p class="mhist-date">{{ resident.name }}</p>
+                  @if (getHealthHistoryRows().length) {
+                    <small style="color:var(--ink-soft);font-size:0.78rem">
+                      Última actualización: {{ formatHistoryTimestamp(getHealthHistoryRows()[0].changedAt) }}
+                    </small>
+                  }
+                </div>
+                <button class="mhist-sched-btn" type="button" (click)="closeHealthHistoryModal()">Cerrar</button>
+              </div>
+
+              @if (loadingHealthHistory()) {
+                <article class="detail-card empty-card">
+                  <span class="card-label">Cargando</span>
+                  <h3>Obteniendo historial de salud</h3>
+                  <p>Espera un momento.</p>
+                </article>
+              } @else {
+                @if (getHealthHistoryRows().length) {
+                  <div class="health-cards-list">
+                    @for (entry of getHealthHistoryRows(); track entry.id) {
+                      <article class="health-entry-card">
+                        <div class="health-entry-date">
+                          <span class="card-label">Registro</span>
+                          <strong>{{ formatHistoryTimestamp(entry.changedAt) }}</strong>
+                        </div>
+                        <div class="health-vitals-grid">
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">📏</span>
+                            <strong>{{ displayNumberValue(entry.heightCm) }} cm</strong>
+                            <span>Talla</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">⚖️</span>
+                            <strong>{{ displayNumberValue(entry.weightKg) }} kg</strong>
+                            <span>Peso</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">🩸</span>
+                            <strong>{{ displayResidentText(entry.bloodType) }}</strong>
+                            <span>Tipo sangre</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">💓</span>
+                            <strong>{{ displayResidentText(entry.bloodPressure) }}</strong>
+                            <span>Presion arterial</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">❤️</span>
+                            <strong>{{ displayResidentText(entry.heartRate) }}</strong>
+                            <span>Frec. cardiaca</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">🔬</span>
+                            <strong>{{ displayResidentText(entry.glucose) }}</strong>
+                            <span>Glucosa</span>
+                          </div>
+                          <div class="health-vital-tile">
+                            <span class="health-vital-icon">🫀</span>
+                            <strong>{{ displayResidentText(entry.cholesterol) }}</strong>
+                            <span>Colesterol</span>
+                          </div>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <article class="detail-card empty-card">
+                    <span class="card-label">Sin registros</span>
+                    <h3>No hay datos de salud registrados</h3>
+                    <p>Cuando registres los indicadores del residente, apareceran aqui.</p>
+                  </article>
+                }
+              }
+            </article>
+          </div>
+        }
+        @if (paymentHistoryModalOpen() && selectedResident(); as resident) {
+          <div class="resident-modal-backdrop" (click)="closePaymentHistoryModal()">
+            <article class="resident-modal medical-history-modal" (click)="$event.stopPropagation()">
+
+              <div class="mhist-head" style="margin-bottom:20px">
+                <div>
+                  <span class="card-label">Historial de Pagos</span>
+                  <p class="mhist-date">{{ resident.name }}</p>
+                </div>
+                <button class="mhist-sched-btn" type="button" (click)="closePaymentHistoryModal()">Cerrar</button>
+              </div>
+
+              @if (loadingPaymentHistory()) {
+                <article class="detail-card empty-card">
+                  <span class="card-label">Cargando</span>
+                  <h3>Obteniendo historial de pagos</h3>
+                  <p>Espera un momento.</p>
+                </article>
+              } @else {
+                @if (residentPaymentStatus()) {
+                  <div class="pay-status-banner" [class.corriente]="residentPaymentStatus() === 'corriente'" [class.pendiente]="residentPaymentStatus() === 'pendiente'">
+                    @if (residentPaymentStatus() === 'corriente') {
+                      <strong>Al corriente</strong>
+                      <span>No hay pagos pendientes registrados.</span>
+                    } @else {
+                      <div class="pay-status-detail">
+                        <div class="pay-status-header">
+                          <strong>Pagos pendientes</strong>
+                          <span class="pay-pending-count">{{ pendingPaymentMonths().length }} {{ pendingPaymentMonths().length === 1 ? 'mes' : 'meses' }}</span>
+                        </div>
+                        <div class="pay-pending-months">
+                          @for (m of pendingPaymentMonths(); track m.id) {
+                            <span class="pay-pending-chip">{{ m.month }}</span>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+                @if (paymentHistoryEntries().length) {
+                  <div class="pay-hist-list">
+                    @for (payment of paymentHistoryEntries(); track payment.id) {
+                      <div class="pay-hist-row">
+                        <div class="pay-hist-amount">
+                          <span>{{ '$' + (payment.totalAmount || 0).toLocaleString('es-MX') }}</span>
+                        </div>
+                        <div class="pay-hist-body">
+                          <strong class="pay-hist-concept">{{ payment.concept || 'Sin concepto' }}</strong>
+                          <span class="pay-hist-meta">{{ payment.paymentDate || 'Fecha pendiente' }} · {{ payment.paymentMethod || 'Metodo pendiente' }}</span>
+                        </div>
+                        <span class="pay-hist-badge">Pagado</span>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <article class="detail-card empty-card">
+                    <span class="card-label">Sin pagos</span>
+                    <h3>No hay pagos registrados</h3>
+                    <p>Este residente todavia no tiene pagos asociados en la sede seleccionada.</p>
+                  </article>
+                }
+              }
+            </article>
+          </div>
+        }
+        } @else {
+        <div class="layout-grid">
+          <section class="list-card">
+            <div class="list-head">
+              <span class="card-label">Listado de residentes</span>
+              <strong>
+                @if (selectedBranchFilter() === allBranchesValue) {
+                  Selecciona sede
+                } @else {
+                  {{ filteredResidents().length }} registros
+                }
+              </strong>
+            </div>
+
+            <div class="resident-list">
+              @for (resident of filteredResidents(); track resident.id) {
+                <button
+                  class="resident-row"
+                  type="button"
+                  [class.active]="selectedResident()?.id === resident.id"
+                  (click)="selectResident(resident.id)"
+                >
+                  <div>
+                    <strong>{{ resident.name }}</strong>
+                    <p>{{ resident.room }} · {{ resident.age }} años</p>
+                  </div>
+                  <span class="resident-badge" [class.stable]="resident.badgeTone === 'stable'" [class.watch]="resident.badgeTone === 'watch'" [class.critical]="resident.badgeTone === 'critical'" [class.inactive]="resident.badgeTone === 'inactive'" [class.new]="resident.badgeTone === 'new'">
+                    {{ resident.tab }}
+                  </span>
+                </button>
+              }
+            </div>
+          </section>
+
+          <section class="detail-grid">
+          @if (selectedResident(); as resident) {
+            <article class="detail-card hero-card">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Ficha completa</span>
+                  <h3>{{ resident.name }}</h3>
+                </div>
+                <div class="detail-head-actions">
+                  @if (selectedTab() === 'Activos') {
+                    <button class="ghost-button" type="button" (click)="editSelectedResident()">Editar</button>
+                  }
+                  <span class="detail-state" [class.stable]="resident.badgeTone === 'stable'" [class.watch]="resident.badgeTone === 'watch'" [class.critical]="resident.badgeTone === 'critical'" [class.inactive]="resident.badgeTone === 'inactive'" [class.new]="resident.badgeTone === 'new'">
+                    {{ resident.currentState }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="summary-grid">
+                <div>
+                  <span class="mini-label">Habitacion</span>
+                  <strong>{{ displayResidentText(resident.room) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Edad</span>
+                  <strong>{{ displayResidentAge(resident.age) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Ingreso</span>
+                  <strong>{{ displayResidentText(resident.admissionDate) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Estado actual</span>
+                  <strong>{{ displayResidentText(resident.tab) }}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article class="detail-card">
+              <span class="card-label">Estado actual</span>
+              <div class="summary-grid compact">
+                <div>
+                  <span class="mini-label">Diagnostico base</span>
+                  <strong>{{ displayResidentText(resident.diagnosis) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Movilidad</span>
+                  <strong>{{ displayResidentText(resident.mobility) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Alimentacion</span>
+                  <strong>{{ displayResidentText(resident.feeding) }}</strong>
+                </div>
+                <div>
+                  <span class="mini-label">Observaciones</span>
+                  <strong>{{ displayResidentText(resident.notes) }}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article class="detail-card">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Historial</span>
+                  <h3>Eventos recientes</h3>
+                </div>
+              </div>
+
+              <div class="timeline-list">
+                @for (entry of resident.history; track entry.date + entry.event) {
+                  <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                      <strong>{{ displayResidentText(entry.event) }}</strong>
+                      <p>{{ displayResidentText(entry.note) }}</p>
+                      <small>{{ displayResidentText(entry.date) }}</small>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="timeline-item">
+                    <span class="timeline-dot"></span>
+                    <div>
+                      <strong>Pendiente</strong>
+                      <p>No hay eventos cargados todavia.</p>
+                      <small>Pendiente</small>
+                    </div>
+                  </div>
+                }
+              </div>
+            </article>
+
+            <article class="detail-card">
+              <div class="detail-head">
+                <div>
+                  <span class="card-label">Familiares asignados</span>
+                  <h3>Red de contacto</h3>
+                </div>
+              </div>
+
+              <div class="family-list">
+                @for (member of resident.family; track member.name) {
+                  <div class="family-item">
+                    <div>
+                      <strong>{{ displayResidentText(member.name) }}</strong>
+                      <p>{{ displayResidentText(member.relation) }}</p>
+                    </div>
+                    <div class="family-meta">
+                      <span>{{ displayResidentText(member.phone) }}</span>
+                      <small>{{ displayResidentText(member.priority) }}</small>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="family-item">
+                    <div>
+                      <strong>Pendiente</strong>
+                      <p>Sin contacto registrado</p>
+                    </div>
+                    <div class="family-meta">
+                      <span>Pendiente</span>
+                      <small>Pendiente</small>
+                    </div>
+                  </div>
+                }
+              </div>
+            </article>
+          } @else {
+            <article class="detail-card empty-card">
+              @if (selectedBranchFilter() === allBranchesValue) {
+                <span class="card-label">Seleccion requerida</span>
+                <h3>Selecciona una sede para ver residentes</h3>
+                <p>La vista de residentes solo se habilita cuando eliges una sede especifica.</p>
+              } @else {
+                <span class="card-label">Sin registros</span>
+                <h3>No hay residentes en esta vista</h3>
+                <p>Cambia de submenú para revisar activos, inactivos o nuevos ingresos.</p>
+              }
+            </article>
+          }
+          </section>
+        </div>
+        }
+      }
+    </section>
+  </section>
+</main>
+
+<!-- Modal gestión rápida de medicamento -->
+@if (medicationQuickActionModal()) {
+  <div class="modal-backdrop" (click)="closeMedicationQuickActionModal()">
+    <article class="resident-modal med-quick-modal" (click)="$event.stopPropagation()">
+      <button class="modal-close" type="button" (click)="closeMedicationQuickActionModal()">✕</button>
+
+      @if (medicationQuickActionModal()!.action === 'deactivate') {
+        <span class="card-label">Suspender medicamento</span>
+        <h3>{{ medicationQuickActionModal()!.medication.medicationName }}</h3>
+        <p class="med-quick-desc">
+          El medicamento se marcará como <strong>suspendido</strong> y dejará de aparecer en las alertas activas.
+          Esta acción es reversible editando el expediente.
+        </p>
+        <div class="med-quick-info-row">
+          <span>Dosis</span>
+          <strong>{{ getMedicationDoseLabel(medicationQuickActionModal()!.medication) }}</strong>
+        </div>
+        <div class="med-quick-info-row">
+          <span>Frecuencia</span>
+          <strong>{{ displayResidentText(medicationQuickActionModal()!.medication.frequency) }}</strong>
+        </div>
+        @if (medicationQuickActionModal()!.medication.endDate) {
+          <div class="med-quick-info-row">
+            <span>Vencimiento</span>
+            <strong>{{ medicationQuickActionModal()!.medication.endDate }}</strong>
+          </div>
+        }
+        <div class="med-quick-actions">
+          <button type="button" class="cancel-button" (click)="closeMedicationQuickActionModal()">Cancelar</button>
+          <button type="button" class="danger-button" (click)="confirmDeactivateMedication()">Suspender medicamento</button>
+        </div>
+      }
+
+      @if (medicationQuickActionModal()!.action === 'reprogram') {
+        <span class="card-label">Reprogramar medicamento</span>
+        <h3>{{ medicationQuickActionModal()!.medication.medicationName }}</h3>
+        <p class="med-quick-desc">
+          Establece una nueva <strong>última aplicación</strong>. Se recalcularán la siguiente dosis y la fecha de vencimiento.
+        </p>
+        <div class="form-grid med-quick-grid">
+          <label class="field">
+            <span>Nueva fecha de última aplicación</span>
+            <input type="date" [ngModel]="reprogramDate()" (ngModelChange)="reprogramDate.set($event)" name="reprogramDate" />
+          </label>
+          <label class="field">
+            <span>Hora</span>
+            <input type="time" [ngModel]="reprogramTime()" (ngModelChange)="reprogramTime.set($event)" name="reprogramTime" />
+          </label>
+          <label class="field">
+            <span>Nueva duración (días)</span>
+            <select [ngModel]="reprogramDuration()" (ngModelChange)="reprogramDuration.set($event)" name="reprogramDuration">
+              <option [ngValue]="null">Sin definir</option>
+              @for (option of medicationDurationDayOptions; track option) {
+                <option [ngValue]="option">{{ option }} día{{ option === 1 ? '' : 's' }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="med-quick-actions">
+          <button type="button" class="cancel-button" (click)="closeMedicationQuickActionModal()">Cancelar</button>
+          <button type="button" class="primary-button" (click)="confirmReprogramMedication()">Guardar reprogramación</button>
+        </div>
+      }
+    </article>
+  </div>
+}
